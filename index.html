@@ -13,11 +13,11 @@
 html,body{height:100%}
 body{
   font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
-  background:#2a0508;color:var(--cream);overflow:hidden;
+  background:#2a0508;color:var(--cream);overflow:hidden;touch-action:manipulation;
   display:flex;justify-content:center;
 }
 #phone{
-  position:relative;width:min(430px,100vw);height:100dvh;max-height:932px;
+  position:relative;width:min(480px,100vw);height:100dvh;max-height:932px;
   overflow:hidden;background:var(--deep);box-shadow:0 0 60px rgba(0,0,0,.7);
 }
 .screen{position:absolute;inset:0;display:none;flex-direction:column}
@@ -50,6 +50,8 @@ body{
   border-radius:999px;transition:transform .08s;
 }
 .btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:disabled:active{transform:none}
 .btn-main{
   font-size:24px;color:#6b3200;padding:16px 0;
   background:linear-gradient(180deg,#ffe9a8,#f2c14e 55%,#dd9a26);
@@ -78,7 +80,7 @@ body{
 .headbar .pill{margin-left:auto}
 
 /* ---------- 关卡 ---------- */
-#game .bgimg{filter:brightness(.34) saturate(.9) blur(3px);transform:scale(1.06)}
+#game .bgimg{filter:brightness(.30) saturate(.85)}
 #game .scrim{background:linear-gradient(180deg,rgba(50,5,9,.55),rgba(50,5,9,.15) 30%,rgba(50,5,9,.35) 80%,rgba(50,5,9,.8))}
 .progress-wrap{padding:0 18px;position:relative;z-index:5}
 .progress{height:12px;border-radius:999px;background:rgba(0,0,0,.5);border:1px solid rgba(246,212,136,.55);overflow:hidden}
@@ -90,14 +92,16 @@ body{
   position:absolute;width:56px;height:66px;border-radius:10px;cursor:pointer;
   background:linear-gradient(180deg,#fffdf4,#fdf3d8 70%,#f3e2b8);
   border:1.5px solid #d9b96a;
-  box-shadow:0 4px 0 #b98d3e,0 7px 12px rgba(0,0,0,.45);
+  box-shadow:0 3px 0 #b98d3e,0 5px 8px rgba(0,0,0,.35);
   display:flex;align-items:center;justify-content:center;
-  transition:transform .12s;user-select:none;
+  transition:transform .08s,background .15s;user-select:none;touch-action:manipulation;
 }
-.tile svg{width:44px;height:52px;pointer-events:none}
-.tile.covered{cursor:default}.tile.covered svg{opacity:.72}
+.tile svg{width:44px;height:52px;pointer-events:none;transition:opacity .15s}
+.tile.blocked{cursor:default;background:linear-gradient(180deg,#e3d3ac,#d6c193 70%,#c6ad76);border-color:#a98d52;box-shadow:0 3px 0 #93763a}
+.tile.blocked svg{opacity:.42}
+.tile.pressed{transform:translateY(2px) scale(.95);outline:2.5px solid #ffd94d;outline-offset:0}
 .tile.blind{background:linear-gradient(180deg,#c8161d,#9c1016);border-color:#f2c14e}
-.tile.free:active{transform:translateY(2px)}
+
 .tile.hint{outline:3px solid #ffd94d;outline-offset:1px;animation:pulse .5s ease-in-out 4 alternate}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.09)}}
 .tile.gone{pointer-events:none}
@@ -130,14 +134,14 @@ body{
 .tool.off{opacity:.45;pointer-events:none}
 #tray-wrap{padding:6px 14px calc(14px + env(safe-area-inset-bottom));position:relative;z-index:5}
 #tray{
-  display:flex;gap:6px;justify-content:center;padding:9px 10px;border-radius:18px;
+  width:100%;display:flex;gap:6px;justify-content:center;padding:9px 10px;border-radius:18px;
   background:linear-gradient(180deg,rgba(120,16,22,.94),rgba(80,9,14,.96));
   border:2px solid rgba(232,182,76,.75);box-shadow:inset 0 2px 10px rgba(0,0,0,.55),0 8px 20px rgba(0,0,0,.5);
 }
-.slot{width:44px;height:54px;border-radius:9px;background:rgba(0,0,0,.38);
-  border:1.5px dashed rgba(246,212,136,.4);display:flex;align-items:center;justify-content:center;flex:none}
-.slot .tile{position:static;width:44px;height:54px;border-radius:9px;box-shadow:0 3px 0 #b98d3e;cursor:default}
-.slot .tile svg{width:36px;height:44px}
+.slot{flex:1 1 0;min-width:0;max-width:48px;aspect-ratio:44/54;border-radius:9px;background:rgba(0,0,0,.38);
+  border:1.5px dashed rgba(246,212,136,.4);display:flex;align-items:center;justify-content:center}
+.slot .tile{position:static;width:100%;height:100%;border-radius:9px;box-shadow:0 3px 0 #b98d3e;cursor:default}
+.slot .tile svg{width:82%;height:82%}
 .slot.boom .tile{animation:boom .32s ease-in forwards}
 @keyframes boom{40%{transform:scale(1.18)}100%{transform:scale(0);opacity:0}}
 .spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd94d;z-index:70;pointer-events:none;
@@ -146,7 +150,7 @@ body{
 
 /* ---------- 结算 / 弹窗 ---------- */
 .overlay{position:absolute;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
-  background:rgba(30,3,6,.62);backdrop-filter:blur(2px)}
+  background:rgba(30,3,6,.72)}
 .overlay.on{display:flex}
 .card{
   width:min(340px,88%);border-radius:24px;padding:26px 24px 22px;text-align:center;position:relative;
@@ -184,7 +188,7 @@ body{
 /* ---------- 小院 / 排行榜 ---------- */
 #yard .bgimg,#rank .bgimg{filter:brightness(.62)}
 .panel{margin:10px 16px;border-radius:20px;padding:16px;position:relative;z-index:2;
-  background:rgba(70,9,14,.82);border:1.5px solid rgba(232,182,76,.6);backdrop-filter:blur(3px)}
+  background:rgba(70,9,14,.9);border:1.5px solid rgba(232,182,76,.6)}
 .panel h3{font-size:16px;letter-spacing:3px;color:var(--gold2);margin-bottom:10px}
 .yard-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .yard-item{border-radius:14px;padding:12px 4px;text-align:center;background:rgba(0,0,0,.32);
@@ -254,10 +258,10 @@ input[type=range].vol-slider::-moz-range-thumb{width:26px;height:26px;border-rad
     </div>
     <div class="menu-spacer"></div>
     <div class="menu-btns rel">
-      <button class="btn btn-main" id="btn-start">开始游戏<small id="start-sub">第 1 关 · 年货集市</small></button>
+      <button class="btn btn-main" id="btn-start" disabled>开始游戏<small id="start-sub">加载中…</small></button>
       <div class="btn-row">
-        <button class="btn btn-sub" id="btn-daily">每日一关<small>全国同题挑战</small></button>
-        <button class="btn btn-sub" id="btn-endless">无尽福塔<small>越爬越难</small></button>
+        <button class="btn btn-sub" id="btn-daily" disabled>每日一关<small>全国同题挑战</small></button>
+        <button class="btn btn-sub" id="btn-endless" disabled>无尽福塔<small>越爬越难</small></button>
       </div>
       <div class="btn-row">
         <button class="btn btn-sub" id="btn-yard">福气小院<small>集五福 · 挂花灯</small></button>
@@ -459,7 +463,7 @@ function levelParams(level){
 
 /* ================= 关卡生成（必可解） =================
    1) 生成堆叠位置（层间半格错位）
-   2) 求一个合法的点击移除顺序（拓扑：只移除未被遮挡的牌）
+   2) 求一个合法的点击移除顺序（上方无遮挡且左右不被同时夹住）
    3) 沿该顺序分配图案：模拟槽位，保证沿此顺序点击时槽位永不超过 6 格
       且每种图案总数为 3 的倍数 —— 因此至少存在一条通关路径。 */
 function genLevel(level,seedOverride){
@@ -486,10 +490,12 @@ function genLevel(level,seedOverride){
     pos.push(pool.splice(idx,1)[0]);
   }
   const overlap=(a,b)=>Math.abs(a.c-b.c)<2&&Math.abs(a.r-b.r)<2;
-  // 合法移除顺序
+  // 合法移除顺序：上方无遮挡，且左右至少一侧无同层相邻牌顶住（麻将夹牌规则）
+  const sideBlocked=(i,alive,dir)=>[...alive].some(j=>j!==i&&pos[j].z===pos[i].z&&pos[j].c===pos[i].c+dir*2&&Math.abs(pos[j].r-pos[i].r)<2);
   const alive=new Set(pos.map((_,i)=>i)),order=[];
   while(alive.size){
-    const free=[...alive].filter(i=>![...alive].some(j=>j!==i&&pos[j].z>pos[i].z&&overlap(pos[i],pos[j])));
+    const free=[...alive].filter(i=>![...alive].some(j=>j!==i&&pos[j].z>pos[i].z&&overlap(pos[i],pos[j]))
+      &&!(sideBlocked(i,alive,-1)&&sideBlocked(i,alive,1)));
     const pick=free[Math.floor(rng()*free.length)];
     order.push(pick);alive.delete(pick);
   }
@@ -718,11 +724,30 @@ function refreshBeans(){
   const p=levelParams(save.level);
   $('start-sub').textContent='第 '+save.level+' 关 · '+p.chapter+(p.tier==='super'?' · 超难关 奖励翻倍':p.tier==='small'?' · 小难关':'');
 }
-function isCovered(t){
-  return G.tiles.some(o=>!o.gone&&o.id!==t.id&&o.z>t.z&&Math.abs(o.c-t.c)<2&&Math.abs(o.r-t.r)<2);
+/* 夹牌规则：可点 = 上方无遮挡，且左右至少一侧无同层相邻牌顶住。
+   邻接计数在开局预计算，移除/还原时只增量更新受影响的牌。 */
+function buildAdjacency(tiles){
+  for(const t of tiles){t.aboveN=0;t.leftN=0;t.rightN=0;t.dependents=[]}
+  for(const a of tiles)for(const b of tiles){
+    if(a===b)continue;
+    if(b.z>a.z&&Math.abs(b.c-a.c)<2&&Math.abs(b.r-a.r)<2){a.aboveN++;b.dependents.push([a,'aboveN'])}
+    if(b.z===a.z&&Math.abs(b.r-a.r)<2){
+      if(b.c===a.c-2){a.leftN++;b.dependents.push([a,'leftN'])}
+      if(b.c===a.c+2){a.rightN++;b.dependents.push([a,'rightN'])}
+    }
+  }
+}
+function isCovered(t){return t.aboveN>0}
+function isBlocked(t){return t.aboveN>0||(t.leftN>0&&t.rightN>0)}
+function setGone(t,gone){
+  if(t.gone===gone)return;
+  t.gone=gone;
+  const d=gone?-1:1;
+  for(const [o,k] of t.dependents){o[k]+=d;refreshTileState(o)}
 }
 function startGame(mode,level,seed){
   const gen=genLevel(level,seed);
+  buildAdjacency(gen.tiles);
   G={mode,level,seed,tiles:gen.tiles,total:gen.total,removed:0,tray:[],slots:7,
      tools:{out:2,undo:3,shuffle:2,hint:3},history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0};
   const name=mode==='daily'?'每日一关':mode==='endless'?('无尽福塔 · 第'+level+'层'):('第 '+level+' 关');
@@ -746,24 +771,29 @@ function renderBoard(){
     el.innerHTML=tileFace(t);
     const {x,y}=tileXY(t);
     el.style.left=x+'px';el.style.top=y+'px';el.style.zIndex=10+t.z*10+t.r;
-    el.addEventListener('click',()=>clickTile(t,el));
+    t._blocked=undefined;t._above=undefined;
+    el.addEventListener('pointerdown',e=>{e.preventDefault();clickTile(t,el)});
     boardEl.appendChild(el);t.el=el;
   }
   refreshCovered();
 }
 const TILE_BACK=T(txt('福','#ffe9a8',30));
 function tileFace(t){return (t.blind&&isCovered(t))?TILE_BACK:ICONS[t.type].svg}
-function refreshCovered(){
-  for(const t of G.tiles){
-    if(t.gone||!t.el)continue;
-    const cov=isCovered(t);
-    if(t._cov===cov)continue; // 只更新状态变化的牌，避免整板重绘
-    t._cov=cov;
-    t.el.classList.toggle('covered',cov);
-    t.el.classList.toggle('free',!cov);
-    if(t.blind){t.el.classList.toggle('blind',cov);t.el.innerHTML=tileFace(t)}
+function refreshTileState(t){
+  if(t.gone||!t.el)return;
+  const blocked=isBlocked(t),above=t.aboveN>0;
+  if(t._blocked!==blocked){
+    t._blocked=blocked;
+    t.el.classList.toggle('blocked',blocked);
+    t.el.classList.toggle('free',!blocked);
+  }
+  if(t.blind&&t._above!==above){
+    t._above=above;
+    t.el.classList.toggle('blind',above);
+    t.el.innerHTML=tileFace(t);
   }
 }
+function refreshCovered(){for(const t of G.tiles)refreshTileState(t)}
 function renderTray(boomIdx,hideIdx){
   trayEl.innerHTML='';
   for(let i=0;i<G.slots;i++){
@@ -843,44 +873,61 @@ function sparks(x,y,host){
   }
 }
 function clickTile(t,el){
-  if(!G||G.busy||t.gone||isCovered(t))return;
+  if(!G||G.busy||t.gone||isBlocked(t))return;
   if(G.tray.length>=G.slots)return;
-  G.busy=true;SFX.tile();
+  G.busy=true;
+  el.classList.add('pressed'); // pointerdown 即时反馈，先让浏览器画这一帧
+  SFX.tile();
+  requestAnimationFrame(()=>doClickTile(t,el));
+}
+function doClickTile(t,el){
   G.history.push({tileId:t.id,tray:G.tray.map(x=>x.id),removed:G.removed});
-  // 飞入槽位动画：克隆元素 + transform GPU 合成，不动 left/top/width/height
   const phone=$('phone').getBoundingClientRect(),r=el.getBoundingClientRect();
   const fly=el.cloneNode(true);fly.className='tile fly';
   fly.style.left=(r.left-phone.left)+'px';fly.style.top=(r.top-phone.top)+'px';
   fly.style.width=r.width+'px';fly.style.height=r.height+'px';fly.style.margin='0';
-  fly.style.transform='translate3d(0,0,0) scale(1,1)';
   $('phone').appendChild(fly);
-  t.gone=true;el.remove();refreshCovered();
+  setGone(t,true);el.remove();
   // 入槽（同图案靠拢）
   let insertAt=G.tray.length;
   for(let i=G.tray.length-1;i>=0;i--){if(G.tray[i].type===t.type){insertAt=i+1;break}}
   G.tray.splice(insertAt,0,t);
   renderTray(null,insertAt); // 目标槽位先空着，飞牌落下再显示，避免重影
   const slotEl=trayEl.children[insertAt].getBoundingClientRect();
-  const dx=(slotEl.left-phone.left+1)-(r.left-phone.left);
-  const dy=(slotEl.top-phone.top+1)-(r.top-phone.top);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    fly.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+(44/r.width)+','+(54/r.height)+')';
-  }));
-  setTimeout(()=>{
+  const dx=(slotEl.left-phone.left)-(r.left-phone.left);
+  const dy=(slotEl.top-phone.top)-(r.top-phone.top);
+  const sx=slotEl.width/r.width,sy=slotEl.height/r.height;
+  let doneCalled=false;
+  const done=()=>{
+    if(doneCalled)return;doneCalled=true;
     fly.remove();renderTray();
-    // 三消判定
     const idxs=G.tray.map((x,i)=>x.type===t.type?i:-1).filter(i=>i>=0);
     if(idxs.length===3){
       SFX.match();
       renderTray(idxs);
       const mid=trayEl.children[idxs[1]].getBoundingClientRect();
-      sparks(mid.left-phone.left+22,mid.top-phone.top+27,$('phone'));
+      sparks(mid.left-phone.left+mid.width/2,mid.top-phone.top+mid.height/2,$('phone'));
       setTimeout(()=>{
         G.tray=G.tray.filter(x=>x.type!==t.type);
         G.removed+=3;renderTray();renderProgress();afterMove();
       },330);
     }else afterMove();
-  },275);
+  };
+  if(fly.animate){
+    const anim=fly.animate(
+      [{transform:'translate3d(0,0,0) scale(1,1)'},
+       {transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')'}],
+      {duration:260,easing:'cubic-bezier(.3,.7,.4,1)',fill:'forwards'});
+    anim.onfinish=done;
+    setTimeout(()=>{if(fly.isConnected)done()},400); // 兜底，防 onfinish 不触发卡死 busy
+  }else{
+    fly.style.transition='transform .26s cubic-bezier(.3,.7,.4,1)';
+    fly.style.transform='translate3d(0,0,0) scale(1,1)';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      fly.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')';
+    }));
+    setTimeout(done,290);
+  }
 }
 function afterMove(){
   G.busy=false;renderTools();
@@ -979,9 +1026,9 @@ $('tool-undo').onclick=()=>toolOrAd('undo',()=>{
   if(eliminated&&G.removed>h.removed){
     // 还原被消除的一组：同图案且已 gone、不在槽位快照中的牌
     const group=G.tiles.filter(x=>x.gone&&x.type===t.type&&!inTrayIds.has(x.id));
-    group.slice(0,3).forEach(x=>{x.gone=false});
+    group.slice(0,3).forEach(x=>setGone(x,false));
     G.removed=h.removed;
-  }else t.gone=false;
+  }else setGone(t,false);
   G.tray=h.tray.map(id=>G.tiles[id]);
   renderBoard();renderTray();renderHold();renderTools();renderProgress();
 });
@@ -995,7 +1042,7 @@ $('tool-shuffle').onclick=()=>toolOrAd('shuffle',()=>{
 });
 $('tool-hint').onclick=()=>toolOrAd('hint',()=>{
   
-  const free=G.tiles.filter(t=>!t.gone&&!isCovered(t));
+  const free=G.tiles.filter(t=>!t.gone&&!isBlocked(t));
   const trayTypes={};G.tray.forEach(x=>trayTypes[x.type]=(trayTypes[x.type]||0)+1);
   let target=free.find(t=>trayTypes[t.type]===2)||free.find(t=>trayTypes[t.type]===1);
   if(!target){
@@ -1083,6 +1130,18 @@ function renderRank(){
   }
 })();
 refreshBeans();renderStats();
+/* 加载门：关键图片就绪前开始类按钮禁用并显示「加载中…」，就绪（或4秒兜底）后恢复 */
+(function loadingGate(){
+  const btns=[$('btn-start'),$('btn-daily'),$('btn-endless')];
+  $('start-sub').textContent='加载中…';
+  const imgs=[...document.querySelectorAll('img')];
+  const waitImg=img=>img.complete?Promise.resolve()
+    :new Promise(r=>{img.addEventListener('load',r,{once:true});img.addEventListener('error',r,{once:true})});
+  Promise.race([
+    Promise.all(imgs.map(waitImg)),
+    new Promise(r=>setTimeout(r,4000))
+  ]).then(()=>{btns.forEach(b=>b.disabled=false);refreshBeans()});
+})();
 window.addEventListener('resize',()=>{if(G&&$('game').classList.contains('on'))renderBoard()});
 
 /* 截图/演示模式：?shot=menu|game|win|yard|rank&level=5 */
