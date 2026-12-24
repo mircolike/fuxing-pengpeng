@@ -586,7 +586,21 @@ let stats={adViews:store.get('adViews',0),toolUses:store.get('toolUses',0)};
 function persistStats(){store.set('adViews',stats.adViews);store.set('toolUses',stats.toolUses);renderStats()}
 function renderStats(){const e=$('stats-line');if(e)e.textContent='模拟广告观看 '+stats.adViews+' 次 · 道具使用 '+stats.toolUses+' 次'}
 let save={level:store.get('level',1),beans:store.get('beans',0),wins:store.get('wins',0),
-          wufu:store.get('wufu',0),endless:store.get('endless',1),dailyDone:store.get('dailyDone',''),milestone:store.get('milestone',0)};
+          wufu:store.get('wufu',0),endless:store.get('endless',1),dailyDone:store.get('dailyDone',''),milestone:store.get('milestone',0),
+          tools:store.get('tools',null),hintFreeDate:store.get('hintFreeDate','')};
+/* 道具经济（2026-12-24老板定版）：持久库存不设上限；初始一套按现状慷慨，
+   赠送11-30关逐步收紧，30关后固定最紧基线（每10关里程碑+1）；每天第一个提示免费；
+   移出/洗牌/撤回赠送用完只能看广告；扩槽复活走广告。老存档首次进入发初始一套，已有库存不没收。 */
+if(!save.tools||typeof save.tools!=='object')save.tools={out:2,undo:3,shuffle:2,hint:3};
+for(const k of ['out','undo','shuffle','hint'])if(!(save.tools[k]>=0))save.tools[k]=0;
+function hintFreeAvailable(){return save.hintFreeDate!==new Date().toDateString()}
+function toolGiftForWin(level){ // 主线首次通关赠送表，返回道具key或null
+  if(level<=10)return {3:'out',6:'shuffle',10:'undo'}[level]||null;
+  if(level<=20)return {15:'undo',20:'hint'}[level]||null;
+  if(level<=30)return level===30?'shuffle':null;
+  if(level%10===0)return ['out','shuffle','undo'][(level/10)%3];
+  return null;
+}
 function persist(){for(const k in save)store.set(k,save[k])}
 let toastTimer=null;
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');
@@ -937,7 +951,7 @@ function startGame(mode,level,seed,opts){
   buildAdjacency(gen.tiles);
   document.querySelectorAll('.fly').forEach(e=>e.remove());
   G={mode,level,seed,tiles:gen.tiles,total:gen.total,removed:0,tray:[],slots:7,
-     tools:{out:2,undo:3,shuffle:2,hint:3},history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0,
+     tools:isTest?{out:2,undo:3,shuffle:2,hint:3}:save.tools,history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0,
      queue:[],flies:new Map(),elimGroups:[],pendingElim:0,settling:0,lastProcessAt:0,queueTimer:null,over:false,test:isTest};
   if(isTest){testMode=true;testLevel=level}
   $('test-bar').classList.toggle('on',isTest);
@@ -1081,9 +1095,10 @@ const TOOL_NAMES={out:'移出',undo:'撤回',shuffle:'洗牌',hint:'提示'};
 function renderTools(){
   for(const k of ['out','undo','shuffle','hint']){
     const badge=$('n-'+k),tool=$('tool-'+k),empty=G.tools[k]<=0;
-    badge.textContent=empty?'广告':G.tools[k];
-    badge.classList.toggle('adn',empty);
-    tool.classList.toggle('ad',empty);
+    badge.textContent=(k==='hint'&&!G.test&&hintFreeAvailable())?'今日免费':empty?'广告':G.tools[k];
+    const freeHint=k==='hint'&&!G.test&&hintFreeAvailable();
+    badge.classList.toggle('adn',empty&&!freeHint);
+    tool.classList.toggle('ad',empty&&!freeHint);
   }
   $('tool-out').classList.toggle('off',!G.tray.length);
   $('tool-undo').classList.toggle('off',!G.history.length);
@@ -1120,9 +1135,15 @@ function finishSimAd(completed){
 $('ad-close').onclick=()=>finishSimAd(false);
 function toolOrAd(k,fn){
   if(!G||G.busy)return;
+  if(k==='hint'&&!G.test&&hintFreeAvailable()){
+    G.useFreeHint=true;G.freeHintConsumed=false;fn();G.useFreeHint=false;
+    if(G.freeHintConsumed){save.hintFreeDate=new Date().toDateString();persist()}
+    renderTools();
+    return;
+  }
   if(G.tools[k]<=0){
     openSimAd('看完得「'+TOOL_NAMES[k]+'」道具 +1',()=>{
-      G.tools[k]++;renderTools();toast('「'+TOOL_NAMES[k]+'」道具 +1');
+      G.tools[k]++;if(!G.test)persist();renderTools();toast('「'+TOOL_NAMES[k]+'」道具 +1');
     });
     return;
   }
@@ -1342,7 +1363,11 @@ function winGame(){
     save.milestone=G.level;
     milestoneBonus=200+G.level*5;beans+=milestoneBonus;
   }
-  let newWufu=null;
+  let newWufu=null,toolGift=null;
+  if(!G.test&&G.mode==='main'&&G.level>=save.level){
+    toolGift=toolGiftForWin(G.level);
+    if(toolGift)save.tools[toolGift]++;
+  }
   if(!G.test){
     save.beans+=beans;save.wins++;
     if(save.wufu<5&&save.wins%2===1){save.wufu++;newWufu=WUFU[save.wufu-1]}
@@ -1360,7 +1385,7 @@ function winGame(){
     :milestoneBonus
     ?('里程碑达成！第 '+G.level+' 关通关，福豆大包 +'+milestoneBonus+'，小院装饰进度 +1')
     :lines[save.wins%lines.length];
-  $('win-beans').textContent='+'+beans+(challenge?'（翻倍）':'');
+  $('win-beans').textContent='+'+beans+(challenge?'（翻倍）':'')+(toolGift?' · 赠「'+TOOL_NAMES[toolGift]+'」道具 +1':'');
   $('win-level').textContent=G.mode==='daily'?'每日关':G.mode==='endless'?('第'+G.level+'层'):('第'+G.level+'关');
   renderWufu($('win-wufu'));
   $('win-wufu-note').textContent=newWufu?('集到「'+newWufu+'」福！五福已集 '+save.wufu+' / 5')
@@ -1418,7 +1443,7 @@ function renderHold(){
 }
 $('tool-out').onclick=()=>toolOrAd('out',()=>{
   if(!G.tray.length)return;
-  G.tools.out--;SFX.tool();countToolUse();
+  G.tools.out--;if(!G.test)persist();SFX.tool();countToolUse();
   const n=Math.min(3,G.tray.length);
   G.hold=G.hold.concat(G.tray.splice(0,n));
   renderTray();renderHold();renderTools();measureGeo();
@@ -1426,7 +1451,7 @@ $('tool-out').onclick=()=>toolOrAd('out',()=>{
 });
 $('tool-undo').onclick=()=>toolOrAd('undo',()=>{
   if(!G.history.length)return;
-  const h=G.history.pop();G.tools.undo--;SFX.tool();countToolUse();
+  const h=G.history.pop();G.tools.undo--;if(!G.test)persist();SFX.tool();countToolUse();
   const t=G.tiles[h.tileId];
   // 若该牌已参与消除，需把同组三张一起还原：简化为还原槽位快照涉及的牌
   const inTrayIds=new Set(h.tray);
@@ -1442,7 +1467,7 @@ $('tool-undo').onclick=()=>toolOrAd('undo',()=>{
   renderBoard();renderTray();renderHold();renderTools();renderProgress();measureGeo();
 });
 $('tool-shuffle').onclick=()=>toolOrAd('shuffle',()=>{
-  G.tools.shuffle--;SFX.tool();countToolUse();
+  G.tools.shuffle--;if(!G.test)persist();SFX.tool();countToolUse();
   const alive=G.tiles.filter(t=>!t.gone);
   const types=alive.map(t=>t.type);
   for(let i=types.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[types[i],types[j]]=[types[j],types[i]]}
@@ -1460,7 +1485,7 @@ $('tool-hint').onclick=()=>toolOrAd('hint',()=>{
     target=triple?triple[0]:free[0];
   }
   if(!target)return;
-  G.tools.hint--;SFX.tool();countToolUse();renderTools();
+  if(G.useFreeHint)G.freeHintConsumed=true;else{G.tools.hint--;if(!G.test)persist()}SFX.tool();countToolUse();renderTools();
   free.filter(t=>t.type===target.type).forEach(t=>{t.el.classList.add('hint');
     setTimeout(()=>t.el&&t.el.classList.remove('hint'),2100)});
   toast('提示：先碰「'+ICONS[target.type].name+'」');
