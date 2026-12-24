@@ -764,8 +764,8 @@ function startGame(mode,level,seed){
 function boardMetrics(){
   const bw=boardEl.clientWidth,bh=boardEl.clientHeight;
   const unitX=Math.min(28,bw/12),unitY=Math.min(33,bh/14);
-  // 牌面尺寸不超过同层步长(2*unit)，留2px缝隙，同层黄框平铺不重叠
-  const tw=2*unitX-2,th=2*unitY-2;
+  // 牌面尺寸不超过同层步长(2*unit)，留1px缝隙，同层黄框平铺不重叠
+  const tw=2*unitX-1,th=2*unitY-1;
   const ox=(bw-(10*unitX+tw))/2,oy=Math.max(0,(bh-(12*unitY+th))/2);
   return {unitX,unitY,tw,th,ox,oy};
 }
@@ -785,8 +785,8 @@ function renderBoard(){
     el.className='tile';el.dataset.id=t.id;
     el.innerHTML=tileFace(t);
     const {x,y}=tileXY(t);
-    // 层级视觉：层数越高，牌面越亮、投影越深越偏移、位置微抬，露出下层牌边
-    el.style.left=(x-t.z*1.5)+'px';el.style.top=(y-t.z*1.5)+'px';el.style.zIndex=10+t.z*10+t.r;
+    // 层级视觉：层数越高，牌面越亮、投影越深越偏移；位置不微抬，同行牌顶边严格对齐
+    el.style.left=x+'px';el.style.top=y+'px';el.style.zIndex=10+t.z*10+t.r;
     el.style.setProperty('--tile-shadow',
       `0 ${3+t.z}px 0 #9c742f,${2+t.z*2}px ${6+t.z*3}px ${8+t.z*4}px rgba(0,0,0,${Math.min(.65,.26+t.z*.08)})`);
     el.style.setProperty('--tile-bg',
