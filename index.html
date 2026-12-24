@@ -149,6 +149,8 @@ body{
 .slot .tile{position:static;width:100%;height:100%;border-radius:9px;box-shadow:0 3px 0 #b98d3e;cursor:default}
 .slot .tile svg{width:82%;height:82%}
 .slot.boom .tile{animation:boom .32s ease-in forwards}
+#tray.danger{animation:tray-danger .45s ease-in-out}
+@keyframes tray-danger{0%,100%{border-color:rgba(232,182,76,.75)}30%,70%{border-color:#ff3b30;box-shadow:0 0 0 3px rgba(255,59,48,.55),inset 0 2px 10px rgba(0,0,0,.55),0 8px 20px rgba(0,0,0,.5)}}
 @keyframes boom{40%{transform:scale(1.18)}100%{transform:scale(0);opacity:0}}
 .spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffd94d;z-index:70;pointer-events:none;
   animation:spark .55s ease-out forwards}
@@ -754,8 +756,10 @@ function setGone(t,gone){
 function startGame(mode,level,seed){
   const gen=genLevel(level,seed);
   buildAdjacency(gen.tiles);
+  document.querySelectorAll('.fly').forEach(e=>e.remove());
   G={mode,level,seed,tiles:gen.tiles,total:gen.total,removed:0,tray:[],slots:7,
-     tools:{out:2,undo:3,shuffle:2,hint:3},history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0};
+     tools:{out:2,undo:3,shuffle:2,hint:3},history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0,
+     queue:[],flies:new Map(),elimGroups:[],pendingElim:0,settling:0,lastProcessAt:0,queueTimer:null,over:false};
   const name=mode==='daily'?'每日一关':mode==='endless'?('无尽福塔 · 第'+level+'层'):('第 '+level+' 关');
   $('game-sub').innerHTML=name+' · '+gen.params.chapter+(gen.params.tier==='super'?'<span class="tier-badge super">超难</span>':gen.params.tier==='small'?'<span class="tier-badge small">小难</span>':'');
   show('game');
@@ -817,11 +821,11 @@ function refreshTileState(t){
   }
 }
 function refreshCovered(){for(const t of G.tiles)refreshTileState(t)}
-function renderTray(boomIdx,hideIdx){
+function renderTray(boomIdx){
   trayEl.innerHTML='';
   for(let i=0;i<G.slots;i++){
     const s=document.createElement('div');s.className='slot';
-    if(G.tray[i]&&i!==hideIdx){
+    if(G.tray[i]&&!(G.flies&&G.flies.has(G.tray[i].id))){
       const d=document.createElement('div');d.className='tile';
       d.innerHTML=ICONS[G.tray[i].type].svg;s.appendChild(d);
       if(boomIdx&&boomIdx.includes(i))s.classList.add('boom');
@@ -918,69 +922,166 @@ function blockedFeedback(t,el){
     toast(above?'这张牌被上面的牌压住了':'这张牌被左右的牌夹住了');
   }
 }
-function clickTile(t,el){
-  if(!G||G.busy||t.gone)return;
-  if(isBlocked(t)){blockedFeedback(t,el);return}
-  if(G.tray.length>=G.slots)return;
-  G.busy=true;
-  el.classList.add('pressed'); // pointerdown 即时反馈，先让浏览器画这一帧
-  SFX.tile();
-  requestAnimationFrame(()=>doClickTile(t,el));
+/* 连点手感：点击进队列顺序处理，不吞点击。
+   同牌（或槽位为空的第一张）立即入槽、飞牌并发；异牌按约150ms节奏入槽并轻震提醒，
+   槽位只剩2格时异牌入槽震动加重+槽位闪红。消除组等组内飞牌全部落地后结算。 */
+function refreshBusy(){
+  if(G)G.busy=!!(G.queue.length||G.flies.size||G.pendingElim||G.settling);
 }
-function doClickTile(t,el){
+function vibrate(ms){
+  if(navigator.vibrate&&(!navigator.userActivation||navigator.userActivation.hasBeenActive))
+    try{navigator.vibrate(ms)}catch(e){}
+}
+function trayDangerFlash(){
+  trayEl.classList.remove('danger');void trayEl.offsetWidth;
+  trayEl.classList.add('danger');
+  setTimeout(()=>trayEl.classList.remove('danger'),480);
+}
+function clickTile(t,el){
+  if(!G||G.over||t.gone||t.queued)return;
+  if(isBlocked(t)){blockedFeedback(t,el);return}
+  if(G.tray.length>=G.slots&&!G.pendingElim&&!G.queue.length)return; // 槽满且无待消除，等结算
+  t.queued=true;
+  el.classList.add('pressed'); // pointerdown 即时反馈
+  SFX.tile();
+  G.queue.push({t,el,at:performance.now()});
+  refreshBusy();processQueue();
+}
+function discardQueue(){
+  for(const it of G.queue){it.t.queued=false;if(it.el)it.el.classList.remove('pressed')}
+  G.queue=[];refreshBusy();
+}
+function processQueue(){
+  if(!G||G.over)return;
+  if(G.queueTimer){clearTimeout(G.queueTimer);G.queueTimer=null}
+  while(G.queue.length){
+    const item=G.queue[0],t=item.t;
+    if(t.gone){G.queue.shift();t.queued=false;continue}
+    if(isBlocked(t)){ // 排队期间状态变化兜底：不入槽，给不可点反馈
+      G.queue.shift();t.queued=false;
+      if(item.el)item.el.classList.remove('pressed');
+      blockedFeedback(t,item.el);continue;
+    }
+    if(G.tray.length>=G.slots){
+      if(G.pendingElim>0)break; // 等消除腾位，队列不丢
+      discardQueue();checkEnd();return;
+    }
+    const same=G.tray.length===0||G.tray.some(x=>x.type===t.type);
+    if(!same){
+      const now=performance.now();
+      const due=Math.max(item.at+150,G.lastProcessAt?G.lastProcessAt+150:0);
+      if(now<due){G.queueTimer=setTimeout(processQueue,due-now);break}
+    }
+    G.queue.shift();t.queued=false;
+    G.lastProcessAt=performance.now();
+    doClickTile(t,item.el,!same);
+  }
+  refreshBusy();checkEnd();
+}
+function doClickTile(t,el,isSlow){
   G.history.push({tileId:t.id,tray:G.tray.map(x=>x.id),removed:G.removed});
+  if(isSlow){
+    const left=G.slots-G.tray.length;
+    vibrate(left<=2?45:15);
+    if(left<=2)trayDangerFlash();
+  }
   const phone=$('phone').getBoundingClientRect(),r=el.getBoundingClientRect();
   const fly=el.cloneNode(true);fly.className='tile fly';
+  fly.classList.remove('pressed','blocked','covered','shake','hint','blocker-flash');
   fly.style.left=(r.left-phone.left)+'px';fly.style.top=(r.top-phone.top)+'px';
   fly.style.width=r.width+'px';fly.style.height=r.height+'px';fly.style.margin='0';
   $('phone').appendChild(fly);
   setGone(t,true);el.remove();
-  // 入槽（同图案靠拢）
+  // 入槽（同图案靠拢），状态立即更新，飞牌只是视觉
   let insertAt=G.tray.length;
   for(let i=G.tray.length-1;i>=0;i--){if(G.tray[i].type===t.type){insertAt=i+1;break}}
   G.tray.splice(insertAt,0,t);
-  renderTray(null,insertAt); // 目标槽位先空着，飞牌落下再显示，避免重影
-  const slotEl=trayEl.children[insertAt].getBoundingClientRect();
-  const dx=(slotEl.left-phone.left)-(r.left-phone.left);
-  const dy=(slotEl.top-phone.top)-(r.top-phone.top);
-  const sx=slotEl.width/r.width,sy=slotEl.height/r.height;
-  let doneCalled=false;
-  const done=()=>{
-    if(doneCalled)return;doneCalled=true;
-    fly.remove();renderTray();
-    const idxs=G.tray.map((x,i)=>x.type===t.type?i:-1).filter(i=>i>=0);
-    if(idxs.length===3){
-      SFX.match();
-      renderTray(idxs);
-      const mid=trayEl.children[idxs[1]].getBoundingClientRect();
-      sparks(mid.left-phone.left+mid.width/2,mid.top-phone.top+mid.height/2,$('phone'));
-      setTimeout(()=>{
-        G.tray=G.tray.filter(x=>x.type!==t.type);
-        G.removed+=3;renderTray();renderProgress();afterMove();
-      },330);
-    }else afterMove();
-  };
-  if(fly.animate){
-    const anim=fly.animate(
+  // 凑齐三张：标记消除组，等组内飞牌全部落地后结算（连点下一组互不干扰）
+  const sameTiles=G.tray.filter(x=>x.type===t.type&&!x.elimPending);
+  if(sameTiles.length===3){
+    sameTiles.forEach(x=>x.elimPending=true);
+    G.elimGroups.push({tiles:sameTiles,boomStarted:false});
+    G.pendingElim++;
+  }
+  const entry={t,el:fly,anim:null,
+    from:{x:r.left-phone.left,y:r.top-phone.top,w:r.width,h:r.height}};
+  G.flies.set(t.id,entry);
+  renderTray(); // 飞行中的牌在槽位里先空着，避免重影
+  retargetFlies(); // 并发插入会挪动槽位，已在飞的牌同步改目标
+  const target=flyTarget(entry);
+  if(fly.animate&&target){
+    entry.anim=fly.animate(
       [{transform:'translate3d(0,0,0) scale(1,1)'},
-       {transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')'}],
+       {transform:target}],
       {duration:260,easing:'cubic-bezier(.3,.7,.4,1)',fill:'forwards'});
-    anim.onfinish=done;
-    setTimeout(()=>{if(fly.isConnected)done()},400); // 兜底，防 onfinish 不触发卡死 busy
-  }else{
-    fly.style.transition='transform .26s cubic-bezier(.3,.7,.4,1)';
+    entry.anim.onfinish=()=>landFly(t.id);
+  }else if(target){
     fly.style.transform='translate3d(0,0,0) scale(1,1)';
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-      fly.style.transform='translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')';
-    }));
-    setTimeout(done,290);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{fly.style.transform=target}));
+  }
+  setTimeout(()=>landFly(t.id),420); // 兜底，防 onfinish 不触发
+  refreshBusy();
+}
+function flyTarget(entry){
+  const idx=G.tray.indexOf(entry.t);
+  if(idx<0||!trayEl.children[idx])return null;
+  const phone=$('phone').getBoundingClientRect();
+  const slotEl=trayEl.children[idx].getBoundingClientRect();
+  const dx=(slotEl.left-phone.left)-entry.from.x;
+  const dy=(slotEl.top-phone.top)-entry.from.y;
+  const sx=slotEl.width/entry.from.w,sy=slotEl.height/entry.from.h;
+  return 'translate3d('+dx+'px,'+dy+'px,0) scale('+sx+','+sy+')';
+}
+function retargetFlies(){
+  for(const entry of G.flies.values()){
+    const target=flyTarget(entry);
+    if(!target)continue;
+    if(entry.anim&&entry.anim.effect&&entry.anim.effect.setKeyframes){
+      entry.anim.effect.setKeyframes(
+        [{transform:'translate3d(0,0,0) scale(1,1)'},{transform:target}]);
+    }else if(!entry.anim){
+      entry.el.style.transform=target;
+    }
   }
 }
-function afterMove(){
-  G.busy=false;renderTools();
-  if(G.removed>=G.total)return winGame();
-  if(G.tray.length>=G.slots)return loseGame();
+function landFly(id){
+  const entry=G.flies.get(id);
+  if(!entry)return;
+  G.flies.delete(id);
+  entry.el.remove();
+  renderTray();
+  // 消除组：组内飞牌全部落地才播消除
+  for(const grp of G.elimGroups){
+    if(grp.boomStarted)continue;
+    if(grp.tiles.some(x=>G.flies.has(x.id)))continue;
+    grp.boomStarted=true;
+    SFX.match();
+    const idxs=grp.tiles.map(x=>G.tray.indexOf(x)).filter(i=>i>=0);
+    renderTray(idxs);
+    if(idxs.length){
+      const phone=$('phone').getBoundingClientRect();
+      const mid=trayEl.children[idxs[Math.floor(idxs.length/2)]].getBoundingClientRect();
+      sparks(mid.left-phone.left+mid.width/2,mid.top-phone.top+mid.height/2,$('phone'));
+    }
+    setTimeout(()=>{
+      G.tray=G.tray.filter(x=>!grp.tiles.includes(x));
+      grp.tiles.forEach(x=>x.elimPending=false);
+      G.elimGroups=G.elimGroups.filter(g=>g!==grp);
+      G.pendingElim--;G.removed+=3;
+      renderTray();renderProgress();retargetFlies();
+      refreshBusy();processQueue();
+    },330);
+  }
+  refreshBusy();processQueue();
 }
+function checkEnd(){
+  refreshBusy();
+  if(!G||G.over||G.queue.length||G.flies.size||G.pendingElim||G.settling)return;
+  renderTools();
+  if(G.removed>=G.total){G.over=true;winGame()}
+  else if(G.tray.length>=G.slots){G.over=true;loseGame()}
+}
+function afterMove(){processQueue()}
 function winGame(){
   const challenge=G.params.challenge;
   let beans=30+G.level*2;
@@ -1045,9 +1146,9 @@ function renderHold(){
       G.tray.splice(insertAt,0,t);
       const idxs=G.tray.map((x,j)=>x.type===t.type?j:-1).filter(j=>j>=0);
       if(idxs.length===3){
-        SFX.match();
+        SFX.match();G.settling++;refreshBusy();
         renderTray(idxs);
-        setTimeout(()=>{G.tray=G.tray.filter(x=>x.type!==t.type);G.removed+=3;
+        setTimeout(()=>{G.tray=G.tray.filter(x=>x.type!==t.type);G.removed+=3;G.settling--;
           renderTray();renderHold();renderProgress();afterMove()},330);
       }else{renderTray();renderHold();afterMove()}
     };
@@ -1114,7 +1215,7 @@ $('btn-win-menu').onclick=()=>{$('ov-win').classList.remove('on');show('menu')};
 $('btn-revive').onclick=()=>{
   if(G.revived){toast('这一局已经扩过槽啦');return}
   openSimAd('看完扩槽 +2，继续本局',()=>{
-    G.revived=true;G.slots+=2;SFX.tool();countToolUse();
+    G.revived=true;G.over=false;G.slots+=2;SFX.tool();countToolUse();
     $('ov-lose').classList.remove('on');renderTray();renderTools();toast('槽位 +2，继续碰福气');
   });
 };
@@ -1189,7 +1290,13 @@ refreshBeans();renderStats();
     new Promise(r=>setTimeout(r,4000))
   ]).then(()=>{btns.forEach(b=>b.disabled=false);refreshBeans()});
 })();
-window.addEventListener('resize',()=>{if(G&&$('game').classList.contains('on'))renderBoard()});
+window.addEventListener('resize',()=>{
+  if(G&&$('game').classList.contains('on')){
+    renderBoard();
+    G.queue.forEach(it=>{it.el=it.t.el;if(it.el)it.el.classList.add('pressed')});
+    retargetFlies();
+  }
+});
 
 /* 截图/演示模式：?shot=menu|game|win|yard|rank&level=5 */
 (function shotMode(){
