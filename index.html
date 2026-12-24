@@ -89,14 +89,14 @@ body{
 .progress-txt{display:flex;justify-content:space-between;font-size:12px;color:#ffe9bb;margin-top:4px;text-shadow:0 1px 4px #000}
 #board{position:relative;flex:1;margin:6px 8px 0;z-index:3}
 .tile{
-  position:absolute;width:56px;height:66px;border-radius:10px;cursor:pointer;
+  position:absolute;width:var(--tw,54px);height:var(--th,64px);border-radius:10px;cursor:pointer;
   background:var(--tile-bg,linear-gradient(180deg,#fffdf4,#fdf3d8 70%,#f3e2b8));
   border:2px solid #b98a3e;
   box-shadow:var(--tile-shadow,0 3px 0 #b98d3e,0 5px 8px rgba(0,0,0,.35));
   display:flex;align-items:center;justify-content:center;
   transition:transform .08s,background .15s;user-select:none;touch-action:manipulation;
 }
-.tile svg{width:44px;height:52px;pointer-events:none;transition:opacity .15s}
+.tile svg{width:80%;height:80%;pointer-events:none;transition:opacity .15s}
 .tile.blocked{cursor:default;background:linear-gradient(180deg,#d9c48f,#c3a96e 70%,#ab8f52);border-color:#7d612c}
 .tile.blocked svg{opacity:.34}
 /* 被上层牌压住：遮挡边缘落一层内阴影，读得出上下关系 */
@@ -761,14 +761,23 @@ function startGame(mode,level,seed){
   show('game');
   renderBoard();renderTray();renderHold();renderTools();renderProgress();
 }
-function tileXY(t){
+function boardMetrics(){
   const bw=boardEl.clientWidth,bh=boardEl.clientHeight;
-  const unitX=Math.min(28,(bw-56)/11),unitY=Math.min(33,(bh-66)/13);
-  const ox=(bw-(11*unitX+56))/2,oy=Math.max(0,(bh-(13*unitY+66))/2);
-  return {x:ox+t.c*unitX,y:oy+t.r*unitY};
+  const unitX=Math.min(28,bw/12),unitY=Math.min(33,bh/14);
+  // 牌面尺寸不超过同层步长(2*unit)，留2px缝隙，同层黄框平铺不重叠
+  const tw=2*unitX-2,th=2*unitY-2;
+  const ox=(bw-(10*unitX+tw))/2,oy=Math.max(0,(bh-(12*unitY+th))/2);
+  return {unitX,unitY,tw,th,ox,oy};
+}
+function tileXY(t){
+  const m=boardMetrics();
+  return {x:m.ox+t.c*m.unitX,y:m.oy+t.r*m.unitY};
 }
 function renderBoard(){
   boardEl.innerHTML='';
+  const m=boardMetrics();
+  boardEl.style.setProperty('--tw',m.tw+'px');
+  boardEl.style.setProperty('--th',m.th+'px');
   const sorted=G.tiles.slice().sort((a,b)=>a.z-b.z||a.r-b.r);
   for(const t of sorted){
     if(t.gone)continue;
