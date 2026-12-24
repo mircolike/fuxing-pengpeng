@@ -324,6 +324,28 @@ body.lite .tile.covered::after{display:none}
 body.lite .fly{box-shadow:0 2px 0 #b98d3e}
 body.lite .game-title{filter:none}
 body.lite .card .mascot.jump{animation:none}
+/* ---------- 连胜系统 ---------- */
+.streak-pill .dot{background:radial-gradient(circle at 35% 30%,#ffd9a8,#ff7a2e 60%,#c83c0e);color:#fff3e0}
+#menu .topbar{gap:8px}
+.crown-badge{display:none;position:absolute;z-index:4;font-size:34px;line-height:1;
+  filter:drop-shadow(0 3px 5px rgba(0,0,0,.55));pointer-events:none}
+body.crown .crown-badge{display:block}
+.menu-spacer .crown-badge{left:50%;bottom:104px;transform:translateX(-50%) rotate(-8deg)}
+.card .crown-badge{left:50%;top:-98px;transform:translateX(-50%) rotate(-8deg);font-size:30px}
+body.crown .menu-mascot,body.crown .card .mascot{border-color:#ffd94d;box-shadow:0 0 0 4px rgba(255,217,77,.45),0 14px 30px rgba(0,0,0,.55)}
+.lose-stats{display:flex;justify-content:center;gap:10px;margin:12px 0 2px}
+.lose-stats .r{background:rgba(0,0,0,.3);border:1px solid rgba(246,212,136,.5);border-radius:14px;padding:8px 16px;min-width:104px}
+.lose-stats .r b{font-size:24px;color:#ffe9a8}
+.lose-stats .r span{display:block;font-size:11px;color:#f3c9a0;letter-spacing:2px}
+#lose-note{margin-top:8px}
+.card .btn-sub2{width:100%;margin-top:10px;font-size:16px;padding:12px 0;color:#ffe9bb;font-weight:900;letter-spacing:2px;
+  background:linear-gradient(180deg,rgba(190,90,20,.95),rgba(140,55,10,.95));border:1.5px solid rgba(255,217,77,.85);
+  border-radius:999px;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 rgba(60,5,8,.9)}
+.card .btn-sub2:active{transform:scale(.96)}
+.rank-tabs{display:flex;gap:8px;margin-bottom:6px}
+.rank-tab{flex:1;padding:9px 0;border-radius:999px;cursor:pointer;font-family:inherit;font-size:15px;font-weight:900;letter-spacing:3px;
+  color:#f3c9a0;background:rgba(0,0,0,.3);border:1.5px solid rgba(246,212,136,.45)}
+.rank-tab.on{color:#6b3200;background:linear-gradient(180deg,#ffe9a8,#f2c14e);border-color:#fff0c0}
 </style>
 </head>
 <body>
@@ -337,6 +359,7 @@ body.lite .card .mascot.jump{animation:none}
     <div class="topbar rel">
       <div class="pill"><span class="dot">福</span><span id="menu-beans">0</span></div>
       <div class="pill"><span class="dot">关</span><span id="menu-level">第1关</span></div>
+      <div class="pill streak-pill"><span class="dot">胜</span><span id="menu-streak">连胜 0</span></div>
     </div>
     <div class="title-wrap rel">
       <div class="game-title">福星碰碰</div>
@@ -350,7 +373,7 @@ body.lite .card .mascot.jump{animation:none}
       <button class="side-btn" id="btn-yard"><span class="sic">院</span><span class="slab">福气小院</span><small>集五福</small></button>
       <button class="side-btn" id="btn-rank"><span class="sic">榜</span><span class="slab">好友排行</span><small>比一比</small></button>
     </div>
-    <div class="menu-spacer"><img class="menu-mascot" data-img="fuyang" alt="福羊"></div>
+    <div class="menu-spacer"><span class="crown-badge">👑</span><img class="menu-mascot" data-img="fuyang" alt="福羊"></div>
     <div class="menu-btns rel">
       <button class="btn btn-main" id="btn-start" disabled>开始游戏<small id="start-sub">加载中…</small></button>
     </div>
@@ -431,9 +454,13 @@ body.lite .card .mascot.jump{animation:none}
       <div class="pill"><span class="dot">福</span><span id="rank-beans">0</span></div>
     </div>
     <div class="panel">
-      <h3>本周福气榜</h3>
+      <div class="rank-tabs">
+        <button class="rank-tab on" id="tab-beans">福气榜</button>
+        <button class="rank-tab" id="tab-streak">连胜榜</button>
+      </div>
+      <h3 id="rank-title">本周福气榜</h3>
       <div id="rank-list"></div>
-      <p class="note">微信版将开放好友与群排行，<br>到时和朋友在同一个榜上比福气。</p>
+      <p class="note" id="rank-note">微信版将开放好友与群排行，<br>到时和朋友在同一个榜上比福气。</p>
     </div>
   </section>
 
@@ -443,6 +470,7 @@ body.lite .card .mascot.jump{animation:none}
   <!-- 结算 -->
   <div class="overlay" id="ov-win">
     <div class="card">
+      <span class="crown-badge">👑</span>
       <img class="mascot" data-img="fuyang" alt="">
       <h2 id="win-title">福气满满</h2>
       <div class="stars" id="win-stars">★★★</div>
@@ -462,9 +490,14 @@ body.lite .card .mascot.jump{animation:none}
   <div class="overlay" id="ov-lose">
     <div class="card">
       <img class="mascot" data-img="fuyang" alt="">
-      <h2>槽位满啦</h2>
-      <p style="margin-top:8px">福羊拍拍你：就差一点，<br>扩两个槽位接着消，或者重来一局。</p>
+      <h2>就差一点</h2>
+      <div class="lose-stats">
+        <div class="r"><b id="lose-pct">0%</b><span>已消除进度</span></div>
+        <div class="r"><b id="lose-streak">0 连胜</b><span>当前连胜</span></div>
+      </div>
+      <p id="lose-note">福羊拍拍你：扩槽接着消，<br>这一局的福气别浪费。</p>
       <button class="btn btn-main" id="btn-revive">看视频扩槽继续</button>
+      <button class="btn-sub2" id="btn-protect" style="display:none">看视频保住连胜重玩</button>
       <button class="btn-ghost" id="btn-retry">重新挑战</button>
       <button class="btn-ghost" id="btn-lose-menu">回主菜单</button>
     </div>
@@ -587,7 +620,14 @@ function persistStats(){store.set('adViews',stats.adViews);store.set('toolUses',
 function renderStats(){const e=$('stats-line');if(e)e.textContent='模拟广告观看 '+stats.adViews+' 次 · 道具使用 '+stats.toolUses+' 次'}
 let save={level:store.get('level',1),beans:store.get('beans',0),wins:store.get('wins',0),
           wufu:store.get('wufu',0),endless:store.get('endless',1),dailyDone:store.get('dailyDone',''),milestone:store.get('milestone',0),
-          tools:store.get('tools',null),hintFreeDate:store.get('hintFreeDate','')};
+          tools:store.get('tools',null),hintFreeDate:store.get('hintFreeDate',''),
+          streak:store.get('streak',0),bestStreak:store.get('bestStreak',0),
+          streakTask3:store.get('streakTask3',false),streakTask5:store.get('streakTask5',false),
+          streakProtectDate:store.get('streakProtectDate',''),
+          streakAdDate:store.get('streakAdDate',''),streakAdCount:store.get('streakAdCount',0),
+          yardBonus:store.get('yardBonus',0),fuyangCrown:store.get('fuyangCrown',false),
+          loseLevel:store.get('loseLevel',0),loseCount:store.get('loseCount',0),
+          bonusSlotLevel:store.get('bonusSlotLevel',0)};
 /* 道具经济（2026-12-24老板定版）：持久库存不设上限；初始一套按现状慷慨，
    赠送11-30关逐步收紧，30关后固定最紧基线（每10关里程碑+1）；每天第一个提示免费；
    移出/洗牌/撤回赠送用完只能看广告；扩槽复活走广告。老存档首次进入发初始一套，已有库存不没收。 */
@@ -600,6 +640,30 @@ function toolGiftForWin(level){ // 主线首次通关赠送表，返回道具key
   if(level<=30)return level===30?'shuffle':null;
   if(level%10===0)return ['out','shuffle','undo'][(level/10)%3];
   return null;
+}
+/* 连胜系统（2026-12-24老板定版）：重玩有成本，玩家才愿用道具/看广告。
+   主线通关+1；失败重玩/放弃断连胜（每天第一次免费保护，广告恢复每天限3次）；
+   奖励：每3连胜赠道具、5连胜起结算福豆翻倍、每10连胜小院装饰+1、20连胜福羊金冠装扮；
+   新手任务链：首次3连胜+100福豆、首次5连胜+200福豆。断连胜只清当前串，不扣其他。 */
+function todayStr(){return new Date().toDateString()}
+function streakProtectFree(){return save.streakProtectDate!==todayStr()}
+function streakAdLeft(){
+  if(save.streakAdDate!==todayStr())return 3;
+  return Math.max(0,3-(save.streakAdCount||0));
+}
+function renderStreak(){
+  const e=$('menu-streak');if(e)e.textContent='连胜 '+save.streak;
+  document.body.classList.toggle('crown',!!save.fuyangCrown);
+}
+/* 断连胜结算：返回提示文案。免费保护自动生效。 */
+function breakStreak(){
+  if(save.streak<=0)return '';
+  if(streakProtectFree()){
+    save.streakProtectDate=todayStr();persist();renderStreak();
+    return '今日免费保护生效，'+save.streak+' 连胜保住啦';
+  }
+  const n=save.streak;save.streak=0;persist();renderStreak();
+  return n+' 连胜结束了，下一局重新开始';
 }
 function persist(){for(const k in save)store.set(k,save[k])}
 let toastTimer=null;
@@ -909,6 +973,7 @@ function show(id){
 function refreshBeans(){
   ['menu-beans','game-beans','yard-beans','rank-beans'].forEach(id=>{const e=$(id);if(e)e.textContent=save.beans});
   $('menu-level').textContent='第'+save.level+'关';
+  renderStreak();
   const p=levelParams(save.level);
   $('start-sub').textContent='第 '+save.level+' 关 · '+p.chapter+(p.tier==='super'?' · 超难关 奖励翻倍':p.tier==='small'?' · 小难关':'');
   const ci=chapterIndex(save.level),mp=$('menu-progress');
@@ -920,7 +985,9 @@ function refreshBeans(){
     }else next='常青赛季进行中，每 10 关有里程碑福豆大包';
     const mileAt=Math.ceil(save.level/10)*10;
     mp.innerHTML='当前章节 <b>'+CHAPTER_DATA[ci].name+'</b> · 布局「'+p.layout+'」<br>'+next
-      +'<br>里程碑：第 '+mileAt+' 关通关得福豆大包';
+      +'<br>里程碑：第 '+mileAt+' 关通关得福豆大包'
+      +'<br>当前 <b>'+save.streak+' 连胜</b> · 最高连胜 <b>'+save.bestStreak+'</b>'
+      +(save.streak>=5?' · 结算福豆翻倍中':save.streak>0?' · 再赢 '+(5-save.streak)+' 局福豆翻倍':'');
   }
 }
 /* 夹牌规则：可点 = 上方无遮挡，且左右至少一侧无同层相邻牌顶住。
@@ -950,14 +1017,19 @@ function startGame(mode,level,seed,opts){
   const gen=genLevel(level,seed);
   buildAdjacency(gen.tiles);
   document.querySelectorAll('.fly').forEach(e=>e.remove());
-  G={mode,level,seed,tiles:gen.tiles,total:gen.total,removed:0,tray:[],slots:7,
+  const bonusSlot=!isTest&&mode==='main'&&save.bonusSlotLevel===level;
+  if(bonusSlot){save.bonusSlotLevel=0;persist()}
+  G={mode,level,seed,tiles:gen.tiles,total:gen.total,removed:0,tray:[],slots:bonusSlot?8:7,
      tools:isTest?{out:2,undo:3,shuffle:2,hint:3}:save.tools,history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0,
-     queue:[],flies:new Map(),elimGroups:[],pendingElim:0,settling:0,lastProcessAt:0,queueTimer:null,over:false,test:isTest};
+     queue:[],flies:new Map(),elimGroups:[],pendingElim:0,settling:0,lastProcessAt:0,queueTimer:null,over:false,test:isTest,
+     bonusSlot,consolationGiven:false};
   if(isTest){testMode=true;testLevel=level}
   $('test-bar').classList.toggle('on',isTest);
   if(isTest)$('test-label').textContent='测试模式 · 第 '+level+' 关';
   const name=mode==='daily'?'每日一关':mode==='endless'?('无尽福塔 · 第'+level+'层'):((isTest?'测试 · ':'')+'第 '+level+' 关');
   $('game-sub').innerHTML=name+' · '+gen.params.chapter+' · '+gen.params.layout
+    +(mode==='main'&&!isTest&&save.streak>0?' · '+save.streak+'连胜':'')
+    +(bonusSlot?' · 福星眷顾槽位+1':'')
     +(gen.params.tier==='super'?'<span class="tier-badge super">超难</span>':gen.params.tier==='small'?'<span class="tier-badge small">小难</span>':'');
   const gameEl=$('game');
   gameEl.className='screen ch'+gen.params.chapterIdx;
@@ -1358,6 +1430,23 @@ function winGame(){
   if(challenge)beans*=2;
   if(G.mode==='daily')beans=88;
   if(G.mode==='endless')beans=20+G.level*3;
+  /* 连胜结算（仅主线）：+1连胜，5连胜起福豆翻倍，阶梯奖励与新手任务链 */
+  const streakNotes=[];let streakTool=null;
+  if(!G.test&&G.mode==='main'){
+    save.streak++;save.bestStreak=Math.max(save.bestStreak,save.streak);
+    if(save.loseLevel===G.level){save.loseLevel=0;save.loseCount=0}
+    if(save.streak>=5){beans*=2;streakNotes.push(save.streak+' 连胜，福豆翻倍')}
+    else streakNotes.push(save.streak+' 连胜');
+    if(save.streak%3===0){
+      streakTool=['out','shuffle','undo','hint'][(save.streak/3-1)%4];
+      save.tools[streakTool]++;
+      streakNotes.push('赠「'+TOOL_NAMES[streakTool]+'」道具 +1');
+    }
+    if(save.streak%10===0){save.yardBonus++;streakNotes.push('小院装饰进度 +1')}
+    if(save.streak>=20&&!save.fuyangCrown){save.fuyangCrown=true;streakNotes.push('福羊金冠装扮解锁')}
+    if(save.streak>=3&&!save.streakTask3){save.streakTask3=true;beans+=100;streakNotes.push('首次3连胜大包 +100 福豆')}
+    if(save.streak>=5&&!save.streakTask5){save.streakTask5=true;beans+=200;streakNotes.push('首次5连胜大包 +200 福豆')}
+  }
   let milestoneBonus=0;
   if(!G.test&&G.mode==='main'&&G.level%10===0&&save.milestone<G.level){
     save.milestone=G.level;
@@ -1386,6 +1475,8 @@ function winGame(){
     ?('里程碑达成！第 '+G.level+' 关通关，福豆大包 +'+milestoneBonus+'，小院装饰进度 +1')
     :lines[save.wins%lines.length];
   $('win-beans').textContent='+'+beans+(challenge?'（翻倍）':'')+(toolGift?' · 赠「'+TOOL_NAMES[toolGift]+'」道具 +1':'');
+  if(streakNotes.length&&!milestoneBonus)$('win-line').textContent=streakNotes.join(' · ');
+  else if(streakNotes.length)$('win-line').textContent+=' · '+streakNotes.join(' · ');
   $('win-level').textContent=G.mode==='daily'?'每日关':G.mode==='endless'?('第'+G.level+'层'):('第'+G.level+'关');
   renderWufu($('win-wufu'));
   $('win-wufu-note').textContent=newWufu?('集到「'+newWufu+'」福！五福已集 '+save.wufu+' / 5')
@@ -1397,7 +1488,44 @@ function winGame(){
   SFX.win();setTimeout(()=>SFX.beans(),650);
   redRain();
 }
-function loseGame(){SFX.lose();$('btn-revive').textContent=G.revived?'已扩过槽啦':(G.adUsed>=2?'广告次数已用完':'看视频扩槽继续');$('ov-lose').classList.add('on')}
+function loseGame(){
+  SFX.lose();
+  const pct=G.total?Math.round(G.removed/G.total*100):0;
+  $('lose-pct').textContent=pct+'%';
+  const isMain=G.mode==='main'&&!G.test;
+  $('lose-streak').textContent=(isMain?save.streak:0)+' 连胜';
+  /* 连败保底：同关连败3次，下一局免费扩一格 */
+  let pityNote='';
+  if(isMain){
+    if(save.loseLevel===G.level)save.loseCount++;else{save.loseLevel=G.level;save.loseCount=1}
+    if(save.loseCount>=3&&save.bonusSlotLevel!==G.level){
+      save.bonusSlotLevel=G.level;
+      pityNote='福星眷顾：下一局槽位 +1，慢慢来。';
+    }
+    persist();
+  }
+  $('lose-note').innerHTML=pityNote
+    ?pityNote+'<br>也可以扩槽接着消，保住这一局。'
+    :(pct>=70?'已经消掉大半啦，扩槽接着消，<br>这一局的福气别浪费。'
+      :'福羊拍拍你：扩槽接着消，<br>或者重来一局换个手气。');
+  $('btn-revive').textContent=G.revived?'已扩过槽啦'
+    :(G.adUsed>=2?'广告次数已用完':'看视频扩槽继续（保连胜）');
+  const showProtect=isMain&&save.streak>0&&streakAdLeft()>0&&G.adUsed<2;
+  $('btn-protect').style.display=showProtect?'block':'none';
+  if(showProtect)$('btn-protect').textContent='看视频保住 '+save.streak+' 连胜重玩（今日剩 '+streakAdLeft()+' 次）';
+  $('btn-retry').textContent=!isMain||save.streak<=0?'重新挑战'
+    :streakProtectFree()?'重新挑战（今日免费保护连胜）'
+    :'重新挑战（将结束 '+save.streak+' 连胜）';
+  $('ov-lose').classList.add('on');
+}
+/* 安慰福豆：失败重玩/放弃给一次，按进度5-10福豆 */
+function consolation(){
+  if(G.test||G.mode!=='main'||G.consolationGiven)return 0;
+  G.consolationGiven=true;
+  const n=G.total&&G.removed/G.total>=0.5?10:5;
+  save.beans+=n;persist();refreshBeans();
+  return n;
+}
 function redRain(){
   const host=$('rain');host.innerHTML='';
   for(let i=0;i<26;i++){
@@ -1500,14 +1628,58 @@ $('btn-next').onclick=()=>{
 $('btn-win-menu').onclick=()=>{$('ov-win').classList.remove('on');show('menu')};
 $('btn-revive').onclick=()=>{
   if(G.revived){toast('这一局已经扩过槽啦');return}
-  openSimAd('看完扩槽 +2，继续本局',()=>{
+  /* 复活打包：扩槽+2，并消除槽内一对同图案；无对则赠提示道具 */
+  const counts={};G.tray.forEach(x=>counts[x.type]=(counts[x.type]||0)+1);
+  const pairType=Object.keys(counts).find(t=>counts[t]>=2);
+  openSimAd(pairType?'看完扩槽 +2 并消除槽内一对，继续本局':'看完扩槽 +2 并赠提示道具，继续本局',()=>{
     G.revived=true;G.over=false;G.slots+=2;SFX.tool();countToolUse();
-    $('ov-lose').classList.remove('on');renderTray();renderTools();measureGeo();toast('槽位 +2，继续碰福气');
+    let msg='槽位 +2，继续碰福气';
+    if(pairType){
+      let removedPair=0;
+      G.tray=G.tray.filter(x=>{if(x.type===pairType&&removedPair<2){removedPair++;return false}return true});
+      G.removed+=2;msg='槽位 +2，已消除一对「'+ICONS[pairType].name+'」';
+    }else if(!G.test){save.tools.hint++;persist();msg='槽位 +2，赠「提示」道具 +1'}
+    else{G.tools.hint++;msg='槽位 +2，赠「提示」道具 +1'}
+    $('ov-lose').classList.remove('on');
+    renderTray();renderTools();renderProgress();measureGeo();toast(msg);
   });
 };
-$('btn-retry').onclick=()=>{$('ov-lose').classList.remove('on');startGame(G.mode,G.level,G.seed,{test:G.test})};
-$('btn-lose-menu').onclick=()=>{$('ov-lose').classList.remove('on');show('menu')};
-$('btn-quit').onclick=()=>show('menu');
+$('btn-protect').onclick=()=>{
+  if(streakAdLeft()<=0){toast('今日广告保连胜次数已用完');return}
+  openSimAd('看完保住 '+save.streak+' 连胜，重新挑战本关',()=>{
+    if(save.streakAdDate!==todayStr()){save.streakAdDate=todayStr();save.streakAdCount=0}
+    save.streakAdCount++;persist();
+    const n=consolation();
+    $('ov-lose').classList.remove('on');
+    startGame(G.mode,G.level,undefined,{test:G.test}); // 重玩换新种子
+    toast(save.streak+' 连胜保住啦'+(n?'，安慰福豆 +'+n:''));
+  });
+};
+$('btn-retry').onclick=()=>{
+  const isMain=G.mode==='main'&&!G.test;
+  const msg=isMain?breakStreak():'';
+  const n=consolation();
+  $('ov-lose').classList.remove('on');
+  startGame(G.mode,G.level,undefined,{test:G.test}); // 重玩换新种子
+  if(msg||n)toast([msg,n?'安慰福豆 +'+n:''].filter(Boolean).join(' · '));
+};
+$('btn-lose-menu').onclick=()=>{
+  const isMain=G.mode==='main'&&!G.test;
+  const msg=isMain?breakStreak():'';
+  const n=consolation();
+  $('ov-lose').classList.remove('on');show('menu');
+  if(msg||n)toast([msg,n?'安慰福豆 +'+n:''].filter(Boolean).join(' · '));
+};
+$('btn-quit').onclick=()=>{
+  /* 中途放弃主线同样断连胜（免费保护自动生效），防靠退出保连胜 */
+  if(G&&G.mode==='main'&&!G.test&&!G.over&&save.streak>0){
+    const msg=breakStreak();
+    show('menu');
+    if(msg)toast(msg);
+    return;
+  }
+  show('menu');
+};
 $('cc-go').onclick=()=>{$('chapter-card').classList.remove('on');SFX.button()};
 $('chapter-card').addEventListener('pointerdown',e=>{if(e.target.id==='chapter-card')$('chapter-card').classList.remove('on')});
 
@@ -1635,6 +1807,8 @@ $('btn-daily').onclick=()=>{
 $('btn-endless').onclick=()=>startGame('endless',Math.max(4,save.endless+3));
 $('btn-yard').onclick=()=>{renderYard();show('yard')};
 $('btn-rank').onclick=()=>{renderRank();show('rank')};
+$('tab-beans').onclick=()=>{rankTab='beans';renderRank()};
+$('tab-streak').onclick=()=>{rankTab='streak';renderRank()};
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>show('menu'));
 
 /* ================= 小院 / 排行榜 ================= */
@@ -1646,14 +1820,35 @@ function renderYard(){
   renderWufu($('yard-wufu'));
   $('yard-wufu-note').textContent=save.wufu>=5?'五福集齐，年夜饭桌点亮，福羊回家过年啦！'
     :'已集 '+save.wufu+' / 5 福，通关收集下一福';
-  const mileCount=Math.floor((save.milestone||0)/10);
+  const mileCount=Math.floor((save.milestone||0)/10)+(save.yardBonus||0);
   $('yard-grid').innerHTML=YARD_ITEMS.map((it,idx)=>{
     const got=save.beans>=it.need||idx<mileCount;
     return '<div class="yard-item'+(got?'':' lock')+'"><div class="ic">'+it.ic+'</div><b>'+it.name+'</b><span>'
-      +(got?'已装点':it.need+' 福豆 / 里程碑解锁')+'</span></div>';
+      +(got?'已装点':it.need+' 福豆 / 里程碑或连胜解锁')+'</span></div>';
   }).join('');
 }
+let rankTab='beans';
 function renderRank(){
+  $('tab-beans').classList.toggle('on',rankTab==='beans');
+  $('tab-streak').classList.toggle('on',rankTab==='streak');
+  if(rankTab==='streak'){
+    $('rank-title').textContent='最高连胜榜';
+    $('rank-note').innerHTML='微信版将开放好友与全国连胜榜，<br>到时和朋友比谁的连胜更长。';
+    const srows=[
+      {who:'福羊本羊',sub:'吉祥物 · 守岁人',sc:21},
+      {who:'王大妈',sub:'邻里围观团团长',sc:14},
+      {who:'小卖部老板',sub:'年货集市',sc:11},
+      {who:'我',sub:'当前 '+save.streak+' 连胜 · 第 '+save.level+' 关',sc:save.bestStreak,me:true},
+      {who:'李大爷',sub:'庙会常客',sc:7},
+    ].sort((a,b)=>b.sc-a.sc);
+    $('rank-list').innerHTML=srows.map((r,i)=>
+      '<div class="rank-row'+(i<3?' top':'')+(r.me?' me':'')+'"><div class="rank-no">'+(i+1)+'</div>'
+      +'<div class="who">'+r.who+'<small>'+r.sub+'</small></div><div class="sc">'+r.sc+' 连胜</div></div>'
+    ).join('');
+    return;
+  }
+  $('rank-title').textContent='本周福气榜';
+  $('rank-note').innerHTML='微信版将开放好友与群排行，<br>到时和朋友在同一个榜上比福气。';
   const rows=[
     {who:'福羊本羊',sub:'吉祥物 · 守岁人',sc:1288},
     {who:'王大妈',sub:'邻里围观团团长',sc:986},
@@ -1714,6 +1909,7 @@ window.addEventListener('resize',()=>{
   }
   else if(shot==='yard'){save.beans=Math.max(save.beans,520);save.wufu=Math.max(save.wufu,3);renderYard();show('yard')}
   else if(shot==='rank'){renderRank();show('rank')}
+  else if(shot==='lose'){save.streak=Math.max(save.streak,8);startGame('main',level);G.removed=Math.floor(G.total*0.72);renderProgress();loseGame()}
 })();
 </script>
 </body>
