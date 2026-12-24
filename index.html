@@ -97,8 +97,11 @@ body{
   transition:transform .08s,background .15s;user-select:none;touch-action:manipulation;
 }
 .tile svg{width:44px;height:52px;pointer-events:none;transition:opacity .15s}
-.tile.blocked{cursor:default;background:linear-gradient(180deg,#e3d3ac,#d6c193 70%,#c6ad76);border-color:#a98d52;box-shadow:0 3px 0 #93763a}
-.tile.blocked svg{opacity:.42}
+.tile.blocked{cursor:default;background:linear-gradient(180deg,#d9c48f,#c3a96e 70%,#ab8f52);border-color:#8f7238;box-shadow:0 3px 0 #7d612c}
+.tile.blocked svg{opacity:.34}
+.tile.shake{animation:tile-shake .2s ease-in-out;will-change:transform}
+@keyframes tile-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+.tile.blocker-flash{outline:3px solid #ffd94d;outline-offset:1px;z-index:55!important}
 .tile.pressed{transform:translateY(2px) scale(.95);outline:2.5px solid #ffd94d;outline-offset:0}
 .tile.blind{background:linear-gradient(180deg,#c8161d,#9c1016);border-color:#f2c14e}
 
@@ -872,8 +875,32 @@ function sparks(x,y,host){
     host.appendChild(s);setTimeout(()=>s.remove(),600);
   }
 }
+/* 点不可点的牌：震一下 + 手机震动 + 把夹住/压住它的牌描边闪一下，说明为什么不能点 */
+let blockedToastAt=0;
+function blockedFeedback(t,el){
+  const now=Date.now();
+  if(el._shakeAt&&now-el._shakeAt<260)return; // 防连点重复触发
+  el._shakeAt=now;
+  el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');
+  setTimeout(()=>el.classList.remove('shake'),220);
+  if(navigator.vibrate&&(!navigator.userActivation||navigator.userActivation.hasBeenActive))try{navigator.vibrate(30)}catch(e){}
+  const above=t.aboveN>0;
+  const blockers=G.tiles.filter(b=>!b.gone&&b!==t&&b.el&&(
+    above?(b.z>t.z&&Math.abs(b.c-t.c)<2&&Math.abs(b.r-t.r)<2)
+         :(b.z===t.z&&Math.abs(b.c-t.c)===2&&Math.abs(b.r-t.r)<2)));
+  for(const b of blockers){
+    b.el.classList.add('blocker-flash');
+    clearTimeout(b.el._flashTimer);
+    b.el._flashTimer=setTimeout(()=>b.el&&b.el.classList.remove('blocker-flash'),480);
+  }
+  if(now-blockedToastAt>1500){
+    blockedToastAt=now;
+    toast(above?'这张牌被上面的牌压住了':'这张牌被左右的牌夹住了');
+  }
+}
 function clickTile(t,el){
-  if(!G||G.busy||t.gone||isBlocked(t))return;
+  if(!G||G.busy||t.gone)return;
+  if(isBlocked(t)){blockedFeedback(t,el);return}
   if(G.tray.length>=G.slots)return;
   G.busy=true;
   el.classList.add('pressed'); // pointerdown 即时反馈，先让浏览器画这一帧
