@@ -90,15 +90,18 @@ body{
 #board{position:relative;flex:1;margin:6px 8px 0;z-index:3}
 .tile{
   position:absolute;width:56px;height:66px;border-radius:10px;cursor:pointer;
-  background:linear-gradient(180deg,#fffdf4,#fdf3d8 70%,#f3e2b8);
-  border:1.5px solid #d9b96a;
-  box-shadow:0 3px 0 #b98d3e,0 5px 8px rgba(0,0,0,.35);
+  background:var(--tile-bg,linear-gradient(180deg,#fffdf4,#fdf3d8 70%,#f3e2b8));
+  border:2px solid #b98a3e;
+  box-shadow:var(--tile-shadow,0 3px 0 #b98d3e,0 5px 8px rgba(0,0,0,.35));
   display:flex;align-items:center;justify-content:center;
   transition:transform .08s,background .15s;user-select:none;touch-action:manipulation;
 }
 .tile svg{width:44px;height:52px;pointer-events:none;transition:opacity .15s}
-.tile.blocked{cursor:default;background:linear-gradient(180deg,#d9c48f,#c3a96e 70%,#ab8f52);border-color:#8f7238;box-shadow:0 3px 0 #7d612c}
+.tile.blocked{cursor:default;background:linear-gradient(180deg,#d9c48f,#c3a96e 70%,#ab8f52);border-color:#7d612c}
 .tile.blocked svg{opacity:.34}
+/* 被上层牌压住：遮挡边缘落一层内阴影，读得出上下关系 */
+.tile.covered::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 12px 14px -8px rgba(59,32,0,.65),inset 10px 0 14px -8px rgba(59,32,0,.5),inset -10px 0 14px -8px rgba(59,32,0,.35)}
 .tile.shake{animation:tile-shake .2s ease-in-out;will-change:transform}
 @keyframes tile-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
 .tile.blocker-flash{outline:3px solid #ffd94d;outline-offset:1px;z-index:55!important}
@@ -773,7 +776,12 @@ function renderBoard(){
     el.className='tile';el.dataset.id=t.id;
     el.innerHTML=tileFace(t);
     const {x,y}=tileXY(t);
-    el.style.left=x+'px';el.style.top=y+'px';el.style.zIndex=10+t.z*10+t.r;
+    // 层级视觉：层数越高，牌面越亮、投影越深越偏移、位置微抬，露出下层牌边
+    el.style.left=(x-t.z*1.5)+'px';el.style.top=(y-t.z*1.5)+'px';el.style.zIndex=10+t.z*10+t.r;
+    el.style.setProperty('--tile-shadow',
+      `0 ${3+t.z}px 0 #9c742f,${2+t.z*2}px ${6+t.z*3}px ${8+t.z*4}px rgba(0,0,0,${Math.min(.65,.26+t.z*.08)})`);
+    el.style.setProperty('--tile-bg',
+      `linear-gradient(180deg,hsl(46,92%,${88+t.z*2}%),hsl(44,85%,${80+t.z*2}%) 70%,hsl(42,72%,${70+t.z*2}%))`);
     t._blocked=undefined;t._above=undefined;
     el.addEventListener('pointerdown',e=>{e.preventDefault();clickTile(t,el)});
     boardEl.appendChild(el);t.el=el;
@@ -790,10 +798,13 @@ function refreshTileState(t){
     t.el.classList.toggle('blocked',blocked);
     t.el.classList.toggle('free',!blocked);
   }
-  if(t.blind&&t._above!==above){
+  if(t._above!==above){
     t._above=above;
-    t.el.classList.toggle('blind',above);
-    t.el.innerHTML=tileFace(t);
+    t.el.classList.toggle('covered',above);
+    if(t.blind){
+      t.el.classList.toggle('blind',above);
+      t.el.innerHTML=tileFace(t);
+    }
   }
 }
 function refreshCovered(){for(const t of G.tiles)refreshTileState(t)}
