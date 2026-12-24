@@ -190,6 +190,33 @@ body{
   background:rgba(40,5,8,.92);border:1px solid var(--gold);color:#ffe9bb;border-radius:999px;
   padding:9px 20px;font-size:14px;font-weight:700;letter-spacing:1px;opacity:0;pointer-events:none;transition:.25s;white-space:nowrap}
 .toast.on{opacity:1;transform:translateX(-50%)}
+/* ---------- 音量控制 ---------- */
+.vol-bar{margin:2px 44px 0;padding:10px 16px;display:flex;align-items:center;gap:12px;
+  background:rgba(60,8,12,.72);border:1.5px solid rgba(232,182,76,.65);border-radius:999px}
+.vol-btn{width:40px;height:40px;flex:none;border-radius:50%;cursor:pointer;
+  background:linear-gradient(180deg,rgba(150,24,30,.95),rgba(105,13,19,.95));
+  border:1.5px solid rgba(246,212,136,.85);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 3px 0 rgba(60,5,8,.9)}
+.vol-btn svg{width:22px;height:22px;pointer-events:none}
+.vol-btn:active{transform:scale(.94)}
+.vol-label{font-size:13px;font-weight:700;letter-spacing:2px;color:#ffe9bb;flex:none}
+.vol-num{font-size:13px;font-weight:900;color:var(--gold2);width:34px;text-align:right;flex:none}
+input[type=range].vol-slider{-webkit-appearance:none;appearance:none;flex:1;height:36px;background:transparent;cursor:pointer;min-width:0}
+input[type=range].vol-slider::-webkit-slider-runnable-track{height:10px;border-radius:999px;
+  background:linear-gradient(90deg,#f2c14e var(--fill,70%),rgba(0,0,0,.55) var(--fill,70%));
+  border:1px solid rgba(246,212,136,.6)}
+input[type=range].vol-slider::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8b64c 60%,#b97f1e);
+  border:2px solid #fff0c0;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+input[type=range].vol-slider::-moz-range-track{height:10px;border-radius:999px;background:rgba(0,0,0,.55);border:1px solid rgba(246,212,136,.6)}
+input[type=range].vol-slider::-moz-range-progress{height:10px;border-radius:999px;background:#f2c14e}
+input[type=range].vol-slider::-moz-range-thumb{width:26px;height:26px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ffe9a8,#e8b64c 60%,#b97f1e);
+  border:2px solid #fff0c0;box-shadow:0 3px 8px rgba(0,0,0,.55)}
+.mute-mini{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(246,212,136,.8);
+  background:rgba(60,8,12,.75);cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0}
+.mute-mini svg{width:20px;height:20px;pointer-events:none}
+
 </style>
 </head>
 <body>
@@ -220,6 +247,12 @@ body{
         <button class="btn btn-sub" id="btn-rank">好友排行<small>和朋友比一比</small></button>
       </div>
     </div>
+    <div class="vol-bar rel">
+      <button class="vol-btn" id="btn-mute" aria-label="静音开关"><svg viewBox="0 0 24 24" fill="none" stroke="#ffe9bb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#ffe9bb" stroke="none"/><path class="vol-waves" d="M16 9c1.2 1.6 1.2 4.4 0 6M18.5 7c2 2.6 2 7.4 0 10"/><path class="vol-slash" d="M4 4l16 16" stroke="#ff9d8a" style="display:none"/></svg></button>
+      <span class="vol-label">音量</span>
+      <input type="range" class="vol-slider" id="vol-slider" min="0" max="100" step="1" value="70" aria-label="音量">
+      <span class="vol-num" id="vol-num">70</span>
+    </div>
     <div class="menu-foot rel">点三张相同的福牌消除 · 槽位满了就输啦</div>
   </section>
 
@@ -233,6 +266,7 @@ body{
         <div class="head-title">福星碰碰</div>
         <div class="head-sub" id="game-sub">第 1 关 · 年货集市</div>
       </div>
+      <button class="mute-mini" id="btn-mute-game" aria-label="静音开关"><svg viewBox="0 0 24 24" fill="none" stroke="#ffe9bb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="#ffe9bb" stroke="none"/><path class="vol-waves" d="M16 9c1.2 1.6 1.2 4.4 0 6M18.5 7c2 2.6 2 7.4 0 10"/><path class="vol-slash" d="M4 4l16 16" stroke="#ff9d8a" style="display:none"/></svg></button>
       <div class="pill"><span class="dot">福</span><span id="game-beans">0</span></div>
     </div>
     <div class="progress-wrap">
@@ -454,6 +488,178 @@ function genLevel(level,seedOverride){
 }
 </script>
 <script>
+
+/* ================= 音效（WebAudio 合成，无音频文件） ================= */
+const SFX=(()=>{
+  let ctx=null,master=null,noiseBuf=null;
+  let volume=store.get('volume',70), muted=store.get('muted',false);
+  function ensure(){
+    if(ctx){if(ctx.state==='suspended')ctx.resume();return true}
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return false;
+    try{
+      ctx=new AC();
+      const comp=ctx.createDynamicsCompressor();
+      comp.threshold.value=-18;comp.ratio.value=6;
+      comp.connect(ctx.destination);
+      master=ctx.createGain();master.connect(comp);
+      applyGain();
+      noiseBuf=ctx.createBuffer(1,ctx.sampleRate*1,ctx.sampleRate);
+      const d=noiseBuf.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    }catch(e){ctx=null;return false}
+    return true;
+  }
+  function applyGain(){if(master)master.gain.value=muted?0:Math.pow(volume/100,1.6)*0.9}
+  function setVolume(v){volume=Math.max(0,Math.min(100,Math.round(v)));store.set('volume',volume);applyGain()}
+  function setMuted(m){muted=!!m;store.set('muted',muted);applyGain()}
+  const now=()=>ctx.currentTime;
+  function env(g,t,a,peak,dur){
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002),t+a);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  }
+  function tone(freq,{t=0,dur=.3,type='sine',peak=.2,slideTo=null,detune=0}={}){
+    if(!ctx)return;const t0=now()+t;
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;o.frequency.setValueAtTime(freq,t0);o.detune.value=detune;
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    env(g,t0,.005,peak,dur);
+    o.connect(g);g.connect(master);o.start(t0);o.stop(t0+dur+.05);
+  }
+  function noise({t=0,dur=.2,peak=.15,type='bandpass',freq=2000,q=1,slideTo=null}={}){
+    if(!ctx)return;const t0=now()+t;
+    const src=ctx.createBufferSource();src.buffer=noiseBuf;src.loop=true;
+    const f=ctx.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(freq,t0);f.Q.value=q;
+    if(slideTo)f.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    const g=ctx.createGain();env(g,t0,.004,peak,dur);
+    src.connect(f);f.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05);
+  }
+  // 拨弦/木琴感：基频+泛音快速衰减
+  function pluck(freq,t=0,peak=.22){
+    tone(freq,{t,dur:.5,type:'triangle',peak});
+    tone(freq*2,{t,dur:.25,type:'sine',peak:peak*.45});
+    tone(freq*3,{t,dur:.12,type:'sine',peak:peak*.18});
+  }
+  // 小锣/铃：非谐泛音
+  function gong(base=620,t=0,peak=.16,dur=1.1){
+    [1,1.48,2.09,2.94,4.2].forEach((m,i)=>{
+      tone(base*m,{t,dur:dur/(1+i*.55),type:'sine',peak:peak/(1+i*1.1),detune:(i%2?4:-3)});
+    });
+    noise({t,dur:.08,peak:peak*.5,type:'highpass',freq:5000});
+  }
+  // 鼓：低频下滑+皮面噪声
+  function drum(t=0,peak=.5,freq=150){
+    tone(freq,{t,dur:.32,type:'sine',peak,slideTo:freq*.45});
+    noise({t,dur:.09,peak:peak*.35,type:'lowpass',freq:900});
+  }
+  // 唢呐感：锯齿波过带通+颤音
+  function suona(freq,t,dur,peak=.11){
+    if(!ctx)return;const t0=now()+t;
+    const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=freq;
+    const vib=ctx.createOscillator(),vg=ctx.createGain();
+    vib.frequency.value=5.6;vg.gain.value=freq*.012;
+    vib.connect(vg);vg.connect(o.frequency);
+    const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.value=freq*2.2;f.Q.value=1.1;
+    const g=ctx.createGain();
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(peak,t0+.04);
+    g.gain.setValueAtTime(peak,t0+Math.max(.05,dur-.06));
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(f);f.connect(g);g.connect(master);
+    o.start(t0);vib.start(t0);o.stop(t0+dur+.05);vib.stop(t0+dur+.05);
+  }
+  const PENTA=[587.33,659.25,739.99,880,987.77,1174.66]; // D宫五声
+  const api={
+    ensure,
+    get volume(){return volume},get muted(){return muted},
+    setVolume,setMuted,
+    // 点牌：陶瓷脆响+木质敲击
+    tile(){
+      if(!ensure()||muted)return;
+      const j=1+(Math.random()-.5)*.06;
+      tone(2100*j,{dur:.09,type:'sine',peak:.10,slideTo:1500*j});
+      tone(340*j,{dur:.11,type:'triangle',peak:.16,slideTo:240*j});
+      noise({dur:.045,peak:.07,type:'highpass',freq:4200});
+    },
+    // 三张消除：五声上行琶音+小锣
+    match(){
+      if(!ensure()||muted)return;
+      [0,2,3,5].forEach((n,i)=>pluck(PENTA[n],i*.07,.20));
+      gong(784,.10,.10,.8);
+      noise({t:.05,dur:.16,peak:.045,type:'highpass',freq:6500});
+    },
+    // 道具：拂袖风声+一声拨弦
+    tool(){
+      if(!ensure()||muted)return;
+      noise({dur:.28,peak:.10,type:'bandpass',freq:700,q:1.4,slideTo:2600});
+      pluck(PENTA[3],.10,.16);pluck(PENTA[5],.19,.13);
+    },
+    // 按钮：木鱼轻敲
+    button(){
+      if(!ensure()||muted)return;
+      tone(520,{dur:.09,type:'triangle',peak:.13,slideTo:390});
+      noise({dur:.03,peak:.04,type:'bandpass',freq:1800,q:2});
+    },
+    // 福豆到账：两声金铃
+    beans(){
+      if(!ensure()||muted)return;
+      [1567.98,2093].forEach((f,i)=>{
+        tone(f,{t:i*.11,dur:.55,type:'sine',peak:.11});
+        tone(f*2.76,{t:i*.11,dur:.3,type:'sine',peak:.035});
+      });
+    },
+    // 通关：锣鼓开场+唢呐五声旋律
+    win(){
+      if(!ensure()||muted)return;
+      drum(0,.5,160);drum(.16,.42,140);drum(.32,.55,170);
+      gong(523,.32,.20,1.6);
+      noise({t:.32,dur:.5,peak:.06,type:'highpass',freq:7000}); // 镲
+      const mel=[[5,.38,.20],[3,.58,.16],[4,.74,.16],[5,.90,.34],[3,1.24,.18],[2,1.42,.18],[3,1.60,.55]];
+      mel.forEach(([n,t,d])=>suona(PENTA[n],t,d));
+      drum(1.60,.4,150);gong(659,1.60,.13,1.3);
+    },
+    // 失败：低沉锣+下行两音
+    lose(){
+      if(!ensure()||muted)return;
+      gong(196,0,.17,1.4);
+      pluck(392,.08,.15);pluck(329.63,.34,.14);
+      drum(.05,.28,105);
+    },
+  };
+  return api;
+})();
+/* 首次交互后初始化音频（绕过自动播放限制） */
+document.addEventListener('pointerdown',()=>SFX.ensure(),{passive:true});
+/* 按钮点击音（菜单/结算/返回等） */
+document.addEventListener('click',e=>{
+  if(e.target.closest('.btn,.btn-ghost,.back,[data-back]'))SFX.button();
+});
+/* 音量滑杆与静音开关 */
+(function volUI(){
+  const slider=$('vol-slider'),num=$('vol-num');
+  function paint(){
+    slider.value=SFX.volume;
+    slider.style.setProperty('--fill',SFX.volume+'%');
+    num.textContent=SFX.muted?'静音':SFX.volume;
+    document.querySelectorAll('.vol-waves').forEach(e=>e.style.display=SFX.muted?'none':'');
+    document.querySelectorAll('.vol-slash').forEach(e=>e.style.display=SFX.muted?'':'none');
+  }
+  let previewAt=0;
+  slider.addEventListener('input',()=>{
+    SFX.ensure();
+    if(SFX.muted)SFX.setMuted(false);
+    SFX.setVolume(parseInt(slider.value,10));
+    paint();
+    const t=Date.now();
+    if(t-previewAt>160){previewAt=t;SFX.tile()} // 拖动时给一声预览
+  });
+  function toggleMute(){SFX.ensure();SFX.setMuted(!SFX.muted);paint();if(!SFX.muted)SFX.button()}
+  $('btn-mute').onclick=toggleMute;
+  $('btn-mute-game').onclick=toggleMute;
+  paint();
+})();
+
 /* ================= 游戏状态 ================= */
 let G=null; // {mode,level,tiles,total,removed,tray:[],slots,tools,history,revived,seed}
 const boardEl=$('board'),trayEl=$('tray');
@@ -545,7 +751,7 @@ function sparks(x,y,host){
 function clickTile(t,el){
   if(!G||G.busy||t.gone||isCovered(t))return;
   if(G.tray.length>=G.slots)return;
-  G.busy=true;
+  G.busy=true;SFX.tile();
   G.history.push({tileId:t.id,tray:G.tray.map(x=>x.id),removed:G.removed});
   // 飞入槽位动画
   const phone=$('phone').getBoundingClientRect(),r=el.getBoundingClientRect();
@@ -570,6 +776,7 @@ function clickTile(t,el){
     // 三消判定
     const idxs=G.tray.map((x,i)=>x.type===t.type?i:-1).filter(i=>i>=0);
     if(idxs.length===3){
+      SFX.match();
       renderTray(idxs);
       const mid=trayEl.children[idxs[1]].getBoundingClientRect();
       sparks(mid.left-phone.left+22,mid.top-phone.top+27,$('phone'));
@@ -609,9 +816,10 @@ function winGame(){
     :(save.wufu>=5?'五福集齐，年夜饭桌点亮啦！':'五福已集 '+save.wufu+' / 5，继续通关收集');
   $('btn-next').textContent=G.mode==='daily'?'回主菜单':'下一关';
   $('ov-win').classList.add('on');
+  SFX.win();setTimeout(()=>SFX.beans(),650);
   redRain();
 }
-function loseGame(){$('ov-lose').classList.add('on')}
+function loseGame(){SFX.lose();$('ov-lose').classList.add('on')}
 function redRain(){
   const host=$('rain');host.innerHTML='';
   for(let i=0;i<26;i++){
@@ -646,6 +854,7 @@ function renderHold(){
       G.tray.splice(insertAt,0,t);
       const idxs=G.tray.map((x,j)=>x.type===t.type?j:-1).filter(j=>j>=0);
       if(idxs.length===3){
+        SFX.match();
         renderTray(idxs);
         setTimeout(()=>{G.tray=G.tray.filter(x=>x.type!==t.type);G.removed+=3;
           renderTray();renderHold();renderProgress();afterMove()},330);
@@ -656,7 +865,7 @@ function renderHold(){
 }
 $('tool-out').onclick=()=>{
   if(!G||G.busy||G.tools.out<=0||!G.tray.length)return;
-  G.tools.out--;
+  G.tools.out--;SFX.tool();
   const n=Math.min(3,G.tray.length);
   G.hold=G.hold.concat(G.tray.splice(0,n));
   renderTray();renderHold();renderTools();
@@ -664,7 +873,7 @@ $('tool-out').onclick=()=>{
 };
 $('tool-undo').onclick=()=>{
   if(!G||G.busy||G.tools.undo<=0||!G.history.length)return;
-  const h=G.history.pop();G.tools.undo--;
+  const h=G.history.pop();G.tools.undo--;SFX.tool();
   const t=G.tiles[h.tileId];
   // 若该牌已参与消除，需把同组三张一起还原：简化为还原槽位快照涉及的牌
   const inTrayIds=new Set(h.tray);
@@ -681,7 +890,7 @@ $('tool-undo').onclick=()=>{
 };
 $('tool-shuffle').onclick=()=>{
   if(!G||G.busy||G.tools.shuffle<=0)return;
-  G.tools.shuffle--;
+  G.tools.shuffle--;SFX.tool();
   const alive=G.tiles.filter(t=>!t.gone);
   const types=alive.map(t=>t.type);
   for(let i=types.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[types[i],types[j]]=[types[j],types[i]]}
@@ -699,7 +908,7 @@ $('tool-hint').onclick=()=>{
     target=triple?triple[0]:free[0];
   }
   if(!target)return;
-  G.tools.hint--;renderTools();
+  G.tools.hint--;SFX.tool();renderTools();
   free.filter(t=>t.type===target.type).forEach(t=>{t.el.classList.add('hint');
     setTimeout(()=>t.el&&t.el.classList.remove('hint'),2100)});
   toast('提示：先碰「'+ICONS[target.type].name+'」');
@@ -714,7 +923,7 @@ $('btn-next').onclick=()=>{
 $('btn-win-menu').onclick=()=>{$('ov-win').classList.remove('on');show('menu')};
 $('btn-revive').onclick=()=>{
   if(G.revived){toast('这一局已经扩过槽啦');return}
-  G.revived=true;G.slots+=2;
+  G.revived=true;G.slots+=2;SFX.tool();
   $('ov-lose').classList.remove('on');renderTray();toast('槽位 +2，继续碰福气');
 };
 $('btn-retry').onclick=()=>{$('ov-lose').classList.remove('on');startGame(G.mode,G.level,G.seed)};
