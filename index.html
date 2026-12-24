@@ -299,6 +299,19 @@ input[type=range].vol-slider::-moz-range-thumb{width:26px;height:26px;border-rad
 .mute-mini{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(246,212,136,.8);
   background:rgba(60,8,12,.75);cursor:pointer;flex:none;display:flex;align-items:center;justify-content:center;padding:0}
 .mute-mini svg{width:20px;height:20px;pointer-events:none}
+/* ---------- 临时测试跳关 ---------- */
+#test-bar{display:none;position:relative;z-index:6;margin:2px 14px 0;padding:6px 10px;border-radius:999px;
+  background:rgba(20,20,40,.82);border:1.5px dashed #8fd0ff;color:#cfeaff;font-size:13px;font-weight:700;
+  align-items:center;gap:8px}
+#test-bar.on{display:flex}
+#test-bar .tb-label{letter-spacing:1px;white-space:nowrap}
+#test-bar button{font-family:inherit;font-weight:900;font-size:14px;border-radius:999px;cursor:pointer;padding:7px 14px}
+#btn-skip{margin-left:auto;background:linear-gradient(180deg,#ffe9a8,#e8b64c);color:#7a1a10;border:1.5px solid #fff0c0}
+#btn-test-off{background:transparent;color:#cfeaff;border:1.5px solid rgba(143,208,255,.7)}
+#ov-test{z-index:110}
+#ov-test .card{background:linear-gradient(180deg,#24304d,#141c30);border-color:#8fd0ff}
+#ov-test h2{color:#cfeaff}
+.test-note{font-size:13px;color:#cfeaff;line-height:1.7;margin-top:8px}
 
 </style>
 </head>
@@ -360,6 +373,7 @@ input[type=range].vol-slider::-moz-range-thumb{width:26px;height:26px;border-rad
       <div class="progress"><i id="prog-bar"></i></div>
       <div class="progress-txt"><span id="prog-txt">已消除 0 / 36</span><span id="prog-star">集齐五福点亮小院</span></div>
     </div>
+    <div id="test-bar"><span class="tb-label" id="test-label">测试模式</span><button id="btn-skip">跳过本关 ›</button><button id="btn-test-off">关闭测试</button></div>
     <div id="board"></div>
     <div id="hold-wrap" style="display:none;position:relative;z-index:5;padding:2px 14px 0">
       <div id="hold" style="display:flex;gap:6px;justify-content:center;align-items:center">
@@ -452,6 +466,17 @@ input[type=range].vol-slider::-moz-range-thumb{width:26px;height:26px;border-rad
       <div class="cc-new" id="cc-new"></div>
       <div class="cc-icons" id="cc-icons"></div>
       <button class="btn btn-main" id="cc-go" style="width:100%;margin-top:14px;font-size:19px;padding:12px 0">开始碰福气</button>
+    </div>
+  </div>
+
+  <!-- 临时测试跳关面板（连点福羊5次或长按标题打开） -->
+  <div class="overlay" id="ov-test">
+    <div class="card">
+      <h2>测试跳关</h2>
+      <p class="test-note" id="test-panel-note">跳关只测关卡，不改存档进度。</p>
+      <button class="btn btn-main" id="btn-test-start">开始测试</button>
+      <button class="btn-ghost" id="btn-test-close-mode">关闭测试</button>
+      <button class="btn-ghost" id="btn-test-panel-close">关掉面板</button>
     </div>
   </div>
 
@@ -845,6 +870,7 @@ document.addEventListener('click',e=>{
 
 /* ================= 游戏状态 ================= */
 let G=null; // {mode,level,tiles,total,removed,tray:[],slots,tools,history,revived,seed}
+let testMode=false,testLevel=null; // 临时测试跳关：不写存档
 const boardEl=$('board'),trayEl=$('tray');
 
 function show(id){
@@ -889,14 +915,18 @@ function setGone(t,gone){
   const d=gone?-1:1;
   for(const [o,k] of t.dependents){o[k]+=d;refreshTileState(o)}
 }
-function startGame(mode,level,seed){
+function startGame(mode,level,seed,opts){
+  const isTest=!!(opts&&opts.test);
   const gen=genLevel(level,seed);
   buildAdjacency(gen.tiles);
   document.querySelectorAll('.fly').forEach(e=>e.remove());
   G={mode,level,seed,tiles:gen.tiles,total:gen.total,removed:0,tray:[],slots:7,
      tools:{out:2,undo:3,shuffle:2,hint:3},history:[],revived:false,hold:[],params:gen.params,busy:false,adUsed:0,
-     queue:[],flies:new Map(),elimGroups:[],pendingElim:0,settling:0,lastProcessAt:0,queueTimer:null,over:false};
-  const name=mode==='daily'?'每日一关':mode==='endless'?('无尽福塔 · 第'+level+'层'):('第 '+level+' 关');
+     queue:[],flies:new Map(),elimGroups:[],pendingElim:0,settling:0,lastProcessAt:0,queueTimer:null,over:false,test:isTest};
+  if(isTest){testMode=true;testLevel=level}
+  $('test-bar').classList.toggle('on',isTest);
+  if(isTest)$('test-label').textContent='测试模式 · 第 '+level+' 关';
+  const name=mode==='daily'?'每日一关':mode==='endless'?('无尽福塔 · 第'+level+'层'):((isTest?'测试 · ':'')+'第 '+level+' 关');
   $('game-sub').innerHTML=name+' · '+gen.params.chapter+' · '+gen.params.layout
     +(gen.params.tier==='super'?'<span class="tier-badge super">超难</span>':gen.params.tier==='small'?'<span class="tier-badge small">小难</span>':'');
   const gameEl=$('game');
@@ -1019,7 +1049,7 @@ function finishSimAd(completed){
   const cb=adState.onReward;adState=null;
   $('ov-ad').classList.remove('on');
   if(completed){
-    G.adUsed++;stats.adViews++;persistStats();SFX.beans();
+    G.adUsed++;if(!G.test){stats.adViews++;persistStats()}SFX.beans();
     if(cb)cb();
   }else toast('提前关闭，未获得奖励');
 }
@@ -1034,7 +1064,7 @@ function toolOrAd(k,fn){
   }
   fn();
 }
-function countToolUse(){stats.toolUses++;persistStats()}
+function countToolUse(){if(G&&G.test)return;stats.toolUses++;persistStats()}
 function renderProgress(){
   $('prog-bar').style.width=(G.removed/G.total*100)+'%';
   $('prog-txt').textContent='已消除 '+G.removed+' / '+G.total;
@@ -1240,22 +1270,26 @@ function winGame(){
   if(G.mode==='daily')beans=88;
   if(G.mode==='endless')beans=20+G.level*3;
   let milestoneBonus=0;
-  if(G.mode==='main'&&G.level%10===0&&save.milestone<G.level){
+  if(!G.test&&G.mode==='main'&&G.level%10===0&&save.milestone<G.level){
     save.milestone=G.level;
     milestoneBonus=200+G.level*5;beans+=milestoneBonus;
   }
-  save.beans+=beans;save.wins++;
   let newWufu=null;
-  if(save.wufu<5&&save.wins%2===1){save.wufu++;newWufu=WUFU[save.wufu-1]}
-  if(G.mode==='main'&&G.level>=save.level)save.level=G.level+1;
-  if(G.mode==='endless')save.endless=G.level+1;
-  if(G.mode==='daily')save.dailyDone=new Date().toDateString();
-  persist();refreshBeans();
+  if(!G.test){
+    save.beans+=beans;save.wins++;
+    if(save.wufu<5&&save.wins%2===1){save.wufu++;newWufu=WUFU[save.wufu-1]}
+    if(G.mode==='main'&&G.level>=save.level)save.level=G.level+1;
+    if(G.mode==='endless')save.endless=G.level+1;
+    if(G.mode==='daily')save.dailyDone=new Date().toDateString();
+    persist();
+  }
+  refreshBeans();
   $('win-title').textContent=challenge?'福星高照':'福气满满';
   const stars=G.tools.undo+G.tools.shuffle+G.tools.hint>=6?3:2;
   $('win-stars').innerHTML='★'.repeat(stars)+'<span class="dim">'+'★'.repeat(3-stars)+'</span>';
   const lines=['邻居们都围过来看了：这牌消得漂亮！','王大妈直夸：福气都让你碰来了！','李大爷竖起大拇指：好手气，好眼力！'];
-  $('win-line').textContent=milestoneBonus
+  $('win-line').textContent=G.test?('测试模式通关第 '+G.level+' 关，存档进度未改动')
+    :milestoneBonus
     ?('里程碑达成！第 '+G.level+' 关通关，福豆大包 +'+milestoneBonus+'，小院装饰进度 +1')
     :lines[save.wins%lines.length];
   $('win-beans').textContent='+'+beans+(challenge?'（翻倍）':'');
@@ -1263,7 +1297,7 @@ function winGame(){
   renderWufu($('win-wufu'));
   $('win-wufu-note').textContent=newWufu?('集到「'+newWufu+'」福！五福已集 '+save.wufu+' / 5')
     :(save.wufu>=5?'五福集齐，年夜饭桌点亮啦！':'五福已集 '+save.wufu+' / 5，继续通关收集');
-  $('btn-next').textContent=G.mode==='daily'?'回主菜单':'下一关';
+  $('btn-next').textContent=G.mode==='daily'?'回主菜单':(G.test?'下一关（测试）':'下一关');
   $('ov-win').classList.add('on');
   const wm=document.querySelector('#ov-win .mascot');
   if(wm){wm.classList.remove('jump');void wm.offsetWidth;wm.classList.add('jump')}
@@ -1368,7 +1402,7 @@ $('tool-hint').onclick=()=>toolOrAd('hint',()=>{
 $('btn-next').onclick=()=>{
   $('ov-win').classList.remove('on');
   if(G.mode==='daily')return show('menu');
-  startGame(G.mode,G.level+1);
+  startGame(G.mode,G.level+1,undefined,{test:G.test});
 };
 $('btn-win-menu').onclick=()=>{$('ov-win').classList.remove('on');show('menu')};
 $('btn-revive').onclick=()=>{
@@ -1378,11 +1412,56 @@ $('btn-revive').onclick=()=>{
     $('ov-lose').classList.remove('on');renderTray();renderTools();toast('槽位 +2，继续碰福气');
   });
 };
-$('btn-retry').onclick=()=>{$('ov-lose').classList.remove('on');startGame(G.mode,G.level,G.seed)};
+$('btn-retry').onclick=()=>{$('ov-lose').classList.remove('on');startGame(G.mode,G.level,G.seed,{test:G.test})};
 $('btn-lose-menu').onclick=()=>{$('ov-lose').classList.remove('on');show('menu')};
 $('btn-quit').onclick=()=>show('menu');
 $('cc-go').onclick=()=>{$('chapter-card').classList.remove('on');SFX.button()};
 $('chapter-card').addEventListener('pointerdown',e=>{if(e.target.id==='chapter-card')$('chapter-card').classList.remove('on')});
+
+/* ================= 临时测试跳关 =================
+   打开：主菜单连点福羊5次，或长按标题。关卡内一键「跳过本关」连续跳，
+   测试通关/道具/广告都不写存档；「关闭测试」恢复正常。 */
+function openTestPanel(){
+  $('test-panel-note').innerHTML='当前存档进度：第 '+save.level+' 关<br>'
+    +(testMode&&testLevel?'正在测试：第 '+testLevel+' 关<br>':'')
+    +'开始测试从存档关进入，跳关不改存档进度。';
+  $('btn-test-start').textContent=testMode&&testLevel?('继续测试第 '+testLevel+' 关'):('从第 '+save.level+' 关开始测试');
+  $('ov-test').classList.add('on');
+}
+function closeTestMode(){
+  testMode=false;testLevel=null;
+  $('test-bar').classList.remove('on');
+  $('ov-test').classList.remove('on');
+  toast('测试模式已关闭');
+}
+$('btn-test-start').onclick=()=>{
+  $('ov-test').classList.remove('on');
+  startGame('main',(testMode&&testLevel)?testLevel:save.level,undefined,{test:true});
+};
+$('btn-test-close-mode').onclick=closeTestMode;
+$('btn-test-panel-close').onclick=()=>$('ov-test').classList.remove('on');
+$('btn-skip').onclick=()=>{
+  if(!G||!G.test)return;
+  SFX.button();
+  startGame('main',G.level+1,undefined,{test:true});
+};
+$('btn-test-off').onclick=()=>{closeTestMode();show('menu')};
+(function testEntry(){
+  const mascot=document.querySelector('.menu-mascot');
+  let taps=0,last=0;
+  if(mascot)mascot.addEventListener('pointerdown',()=>{
+    const now=Date.now();
+    taps=(now-last<2500)?taps+1:1;last=now;
+    if(taps>=5){taps=0;openTestPanel()}
+  });
+  const title=document.querySelector('.game-title');
+  let timer=null;
+  if(title){
+    title.addEventListener('pointerdown',()=>{timer=setTimeout(openTestPanel,800)});
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>
+      title.addEventListener(ev,()=>clearTimeout(timer)));
+  }
+})();
 
 /* ================= 主菜单按钮 ================= */
 $('btn-start').onclick=()=>startGame('main',save.level);
