@@ -224,6 +224,7 @@ body{
 .card .mascot{width:104px;height:104px;border-radius:50%;object-fit:cover;border:3px solid var(--gold2);
   margin:-72px auto 6px;display:block;box-shadow:0 10px 24px rgba(0,0,0,.5)}
 .card h2{font-family:"STKaiti","KaiTi","Noto Serif CJK SC",serif;font-size:32px;letter-spacing:4px;color:var(--gold2)}
+.card .win-sub{font-size:15px;color:#ffd9a8;letter-spacing:2px;margin-top:2px}
 .card .stars{font-size:30px;letter-spacing:8px;color:#ffd94d;text-shadow:0 2px 8px rgba(0,0,0,.5);margin:4px 0}
 .card .stars .dim{color:rgba(255,255,255,.28)}
 .reward{display:flex;justify-content:center;gap:10px;margin:12px 0}
@@ -473,6 +474,7 @@ body.crown .menu-mascot,body.crown .card .mascot{border-color:#ffd94d;box-shadow
       <span class="crown-badge">👑</span>
       <img class="mascot" data-img="fuyang.jpg" alt="">
       <h2 id="win-title">福气满满</h2>
+      <p class="win-sub" id="win-sub"></p>
       <div class="stars" id="win-stars">★★★</div>
       <p id="win-line">邻居们都围过来看了：这牌消得漂亮！</p>
       <div class="reward">
@@ -1503,7 +1505,13 @@ function winGame(){
     persist();
   }
   refreshBeans();
-  $('win-title').textContent=challenge?'福星高照':'福气满满';
+  $('win-title').textContent=G.mode==='daily'?'每日一关通关'
+    :G.mode==='endless'?('无尽福塔 · 第 '+G.level+' 层通关')
+    :('第 '+G.level+' 关通关');
+  $('win-title').style.fontSize=G.mode==='endless'?'24px':'32px';
+  $('win-sub').textContent=G.params.chapter
+    +(G.mode==='main'?' · 当前 '+save.streak+' 连胜':'')
+    +(challenge?' · 福星高照':' · 福气满满');
   const stars=G.tools.undo+G.tools.shuffle+G.tools.hint>=6?3:2;
   $('win-stars').innerHTML='★'.repeat(stars)+'<span class="dim">'+'★'.repeat(3-stars)+'</span>';
   const lines=['邻居们都围过来看了：这牌消得漂亮！','王大妈直夸：福气都让你碰来了！','李大爷竖起大拇指：好手气，好眼力！'];
@@ -1518,7 +1526,9 @@ function winGame(){
   renderWufu($('win-wufu'));
   $('win-wufu-note').textContent=newWufu?('集到「'+newWufu+'」福！五福已集 '+save.wufu+' / 5')
     :(save.wufu>=5?'五福集齐，年夜饭桌点亮啦！':'五福已集 '+save.wufu+' / 5，继续通关收集');
-  $('btn-next').textContent=G.mode==='daily'?'回主菜单':(G.test?'下一关（测试）':'下一关');
+  $('btn-next').textContent=G.mode==='daily'?'回主菜单'
+    :G.mode==='endless'?('进入第 '+(G.level+1)+' 层')
+    :('进入第 '+(G.level+1)+' 关'+(G.test?'（测试）':''));
   $('ov-win').classList.add('on');
   const wm=document.querySelector('#ov-win .mascot');
   if(wm){wm.classList.remove('jump');void wm.offsetWidth;wm.classList.add('jump')}
