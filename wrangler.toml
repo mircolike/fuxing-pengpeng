@@ -1,0 +1,8 @@
+name = "fuxing-pengpeng"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-24"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fuxing-pengpeng-telemetry"
+database_id = "d4dbe031-b6ff-4430-bea5-7ac4dd717f4e"

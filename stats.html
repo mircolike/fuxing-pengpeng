@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>福星碰碰 · 数据汇总</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:16px;color:#222;background:#fff8ec}
+h1{font-size:20px}h2{font-size:16px;margin:24px 0 8px}
+table{border-collapse:collapse;background:#fff;font-size:13px}
+td,th{border:1px solid #e5d9c3;padding:4px 8px;text-align:left}
+input,button{font-size:14px;padding:6px 10px}
+pre{background:#fff;border:1px solid #e5d9c3;padding:8px;overflow:auto;font-size:12px;max-height:420px}
+</style></head><body>
+<h1>福星碰碰 · 数据汇总</h1>
+<p>输入查看口令后加载最近30天游戏行为汇总（匿名设备ID区分玩家，不含个人信息）。</p>
+<input id="token" type="password" placeholder="查看口令" autocomplete="current-password">
+<button id="load">加载</button> <span id="msg"></span>
+<div id="out"></div>
+<script>
+const $=id=>document.getElementById(id);
+$('token').value=sessionStorage.getItem('fxpp_stats_token')||'';
+function table(title,rows){
+  if(!rows||!rows.length)return '<h2>'+title+'</h2><p>暂无数据</p>';
+  const cols=Object.keys(rows[0]);
+  return '<h2>'+title+'</h2><table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'
+    +rows.map(r=>'<tr>'+cols.map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'</tr>').join('')+'</table>';
+}
+$('load').onclick=async()=>{
+  const token=$('token').value.trim();if(!token)return;
+  sessionStorage.setItem('fxpp_stats_token',token);
+  $('msg').textContent='加载中…';
+  try{
+    const r=await fetch('/api/stats?days=30',{headers:{authorization:'Bearer '+token}});
+    const d=await r.json();
+    if(!d.ok){$('msg').textContent='口令不正确或服务未就绪';return}
+    $('msg').textContent='生成于 '+d.generatedAt;
+    $('out').innerHTML=
+      table('事件总量',d.byType)+table('玩家设备',d.devices.map(x=>({...x,
+        first:new Date(x.first_ts).toLocaleString(),last:new Date(x.last_ts).toLocaleString()})))
+      +table('道具使用（种类/来源）',d.toolUse)+table('道具获得（种类/来源）',d.toolGrant)
+      +table('失败后选择',d.loseChoice)+table('模拟广告完成情况',d.adSim)
+      +table('主线关卡漏斗',d.levelFunnel)
+      +'<h2>最近100条事件</h2><pre>'+JSON.stringify(d.recent,null,1).replace(/</g,'&lt;')+'</pre>';
+  }catch(e){$('msg').textContent='加载失败：'+e.message}
+};
+if($('token').value)$('load').click();
+</script></body></html>
