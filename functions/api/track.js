@@ -5,7 +5,7 @@ const ALLOWED = new Set([
   'level_start', 'level_end', 'tool_use', 'tool_grant',
   'ad_sim_start', 'ad_sim_end', 'lose_choice', 'streak_change',
   'perf', 'stuck_heal', 'voice_option', 'voice_ok', 'voice_error', 'voice_noplay',
-  'mech_teach', 'boss_trick', 'imp_throw', 'daily_share', 'medal_unlock',
+  'mech_teach', 'pity_trigger', 'hint_safe', 'boss_trick', 'imp_throw', 'daily_share', 'medal_unlock',
   'endless_buff', 'endless_end', 'endless_floor', 'endless_pause', 'endless_resume',
   'theme_change', 'theme_unlock', 'yard_collect', 'privacy_open', 'gameclub_tap',
   'save_reset', 'test_pick', 'test_grant', 'test_jump',
