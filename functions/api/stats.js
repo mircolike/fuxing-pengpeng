@@ -14,7 +14,7 @@ export async function onRequestGet({ request, env }) {
   const since = Date.now() - days * 86400000;
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then(r => r.results);
 
-  const [byType, devices, toolUse, toolGrant, loseChoice, levelFunnel, adSim, recent] = await Promise.all([
+  const [byType, devices, toolUse, toolGrant, loseChoice, levelFunnel, adSim, recent, diagnostics] = await Promise.all([
     q('SELECT type, COUNT(*) n FROM events WHERE ts>=? GROUP BY type ORDER BY n DESC', since),
     q(`SELECT device_id, COUNT(*) events, MIN(ts) first_ts, MAX(ts) last_ts,
          MAX(CASE WHEN type='level_start' THEN level END) max_level_started
@@ -37,12 +37,17 @@ export async function onRequestGet({ request, env }) {
        FROM events WHERE ts>=? AND type='ad_sim_end' GROUP BY kind, completed ORDER BY n DESC`, since),
     q(`SELECT ts, device_id, type, mode, level, data FROM events
        WHERE ts>=? ORDER BY ts DESC LIMIT 100`, since),
+    // 诊断事件单独拉取，不被recent的100条行为事件淹没（v0.7.4）
+    q(`SELECT ts, device_id, type, mode, level, data FROM events
+       WHERE ts>=? AND type IN ('perf','stuck_heal','voice_error','voice_noplay')
+       ORDER BY ts DESC LIMIT 50`, since),
   ]);
 
   return json({
     ok: true, days, generatedAt: new Date().toISOString(),
     byType, devices, toolUse, toolGrant, loseChoice, levelFunnel, adSim,
     recent: recent.map(r => ({ ...r, data: safeParse(r.data) })),
+    diagnostics: diagnostics.map(r => ({ ...r, data: safeParse(r.data) })),
   });
 }
 
