@@ -9,6 +9,7 @@ const ALLOWED = new Set([
   'endless_buff', 'endless_end', 'endless_floor', 'endless_pause', 'endless_resume',
   'theme_change', 'theme_unlock', 'yard_collect', 'privacy_open', 'gameclub_tap',
   'save_reset', 'test_pick', 'test_grant', 'test_jump',
+  'nye_show', 'nye_stamp', 'nye_claim', 'nye_share',
 ]);
 
 export async function onRequestPost({ request, env }) {
