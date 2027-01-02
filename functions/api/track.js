@@ -10,6 +10,7 @@ const ALLOWED = new Set([
   'theme_change', 'theme_unlock', 'yard_collect', 'privacy_open', 'gameclub_tap',
   'save_reset', 'test_pick', 'test_grant', 'test_jump',
   'nye_show', 'nye_stamp', 'nye_claim', 'nye_share',
+  'notice_show', 'update_ready', 'update_apply',
 ]);
 
 export async function onRequestPost({ request, env }) {
